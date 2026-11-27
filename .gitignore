@@ -1,0 +1,16 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# secrets: never committed
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# local data, screenshots and test output
+data/
+test-results/
+playwright-report/
