@@ -20,7 +20,7 @@ import { Icon } from './Icons.tsx';
 import { pct } from './AgentCard.tsx';
 import { isRunning, Mark, ruleLine } from './AgentLive.tsx';
 import { RollNum } from './motion.tsx';
-import { budgetUsed, hasPaper, type HiredAgent } from './runner.ts';
+import { budgetUsed, hasPaper, weightTooSmall, type HiredAgent } from './runner.ts';
 import { hiredName, money, qtyText, skipText, statusText, whyText } from './hiredText.ts';
 import { agentRows, totalPnl, type AgentRow, type PriceOf } from './portfolio.ts';
 import { Ring, share, signedUsd, tone, usd } from './PortfolioRing.tsx';
@@ -68,7 +68,10 @@ function feedLine(t: Strings, lang: Lang, h: HiredAgent, x: FeedItem): { text: s
     // Moa AI and the other agents that hold a share: the share it keeps, and the AI's own reason when the look carries one.
     if (c.k === 'idle' && c.signal.kind === 'weight') {
       const ai = c.signal.decision?.ai;
-      return { text: t.mdKeeps(Math.round(c.signal.target * 100)), tail: ai ? (lang === 'ko' ? ai.reasonKo ?? ai.reason : ai.reason) : undefined, tone: 'calm' };
+      const pct = Math.round(c.signal.target * 100);
+      // It should buy, but the buy is under the $1 smallest order: say that, not "keeps N%".
+      const small = weightTooSmall(h, c.signal);
+      return { text: small !== undefined ? t.mdTooSmall(pct, money(small)) : t.mdKeeps(pct), tail: ai ? (lang === 'ko' ? ai.reasonKo ?? ai.reason : ai.reason) : undefined, tone: 'calm' };
     }
     const r = checkText(t, c);
     return { text: r.text, link: r.tx ? `${EXPLORER}/tx/${r.tx}` : undefined, tone: r.bad ? 'bad' : r.tx ? 'trade' : 'calm' };

@@ -11,7 +11,6 @@ Everything here is taken from the [README](../README.md); if the two differ, the
   HSK Chain, inside limits the contract enforces, and shows everything it did and why.
 - **Live app:** https://grabitmoa.onrender.com (no wallet needed: it opens as a full demo that sends nothing)
 - **Git:** https://github.com/mycyi1994-hash/MOA-by-Grabit-for-hashkey-
-  (use this link with the branch in it: the repository's default branch still shows an older, unrelated project)
 - **Demo video:** `<link>` (script: [`DEMO.md`](DEMO.md))
 - **In person in Seoul on 5 December:** `<yes / no>`
 
@@ -55,7 +54,7 @@ Moa는 처음 하는 사람을 위한 AI 트레이딩 에이전트입니다.
 - 에이전트에게 적은 돈을 맡기면 HSKSwap에서 **내 금고**의 돈으로 거래합니다. 금고는 HSK Chain 메인넷의 컨트랙트이고
   출금은 내 지갑만 할 수 있습니다. 1회 한도, 하루 한도, 가격 하한, 손절은 컨트랙트가 지킵니다.
 - **Moa AI**는 4시간마다 AI 모델이 비중을 정하는 에이전트입니다. 한도는 코드가 지키고, 판단은 해시와 함께 전부
-  공개되며, 판단마다 "그냥 보유"와 비교해 채점합니다.
+  공개되며, 비중을 바꾼 판단은 예전 비중을 그대로 뒀을 때와 비교해 채점합니다.
 - 논문 기반 규칙 에이전트는 "그냥 보유"와 나란히 돈으로 보여 줍니다. 비용을 넣으면 확실히 이긴 에이전트가 없었고,
   앱이 그대로 말합니다.
 - 모든 화면의 채팅이 설명하고 추천하고 제안합니다. 주문은 확인 버튼을 눌러야만 나갑니다.

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { book, decide, pnl, statusOf, DAY, type HiredAgent } from './runner.ts';
+import { book, decide, pnl, statusOf, weightTooSmall, DAY, type HiredAgent } from './runner.ts';
 import { parseIntent } from './intent.ts';
 
 const NOW = 1_800_000_000_000;
@@ -115,4 +115,12 @@ test('the runner reads an agent the same way in the app and on the server', asyn
   assert.deepEqual(agentSignal({ kind: 'position', live: true, mult: 1, price: 3000 }), { kind: 'position', live: true });
   assert.deepEqual(agentSignal({ kind: 'collect', live: true, mult: 2, price: 3000 }), { kind: 'collect', mult: 2 });
   assert.match(chainNote('ETH volTarget', { k: 'weight', pct: 60 }, 'auto'), /rebalance to 60%/);
+});
+
+test('a weight agent whose buy is under $1 waits and says so (Moa AI at 10% of a $5 budget)', () => {
+  const h = { fills: [], budgetUsd: 5 };
+  assert.equal(weightTooSmall(h, { target: 0.1, band: 0.1, price: 2000 }), 0.5, '10% of $5 is a $0.50 buy');
+  assert.equal(weightTooSmall({ ...h, budgetUsd: 20 }, { target: 0.1, band: 0.1, price: 2000 }), undefined, '$2 is a real buy');
+  assert.equal(weightTooSmall(h, { target: 0, band: 0.1, price: 2000 }), undefined, 'at 0% it holds nothing and waits for nothing');
+  assert.equal(weightTooSmall(h, { target: 0.05, band: 0.1, price: 2000 }), undefined, 'inside the band: it keeps what it holds');
 });

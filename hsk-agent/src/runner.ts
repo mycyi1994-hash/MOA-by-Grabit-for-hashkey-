@@ -251,6 +251,19 @@ function decideOnly(h: HiredAgent, s: Signal, now: number, opts: DecideOpts): De
 }
 
 /**
+ * A weight agent that should buy (its share is `band` or more under the target) but whose buy would be under the $1
+ * smallest order: the runner leaves it idle (decideWeight), and the screens say why instead of "keeps N%". The buy it
+ * would make is returned; undefined when it is not in that state.
+ */
+export function weightTooSmall(h: Pick<HiredAgent, 'fills' | 'budgetUsd'>, s: { target: number; band: number; price: number }): number | undefined {
+  if (!(s.price > 0) || !(h.budgetUsd > 0)) return undefined;
+  const b = book(h);
+  const goal = Math.min(1, Math.max(0, Number.isFinite(s.target) ? s.target : 0));
+  const value = b.qty * s.price, want = goal * h.budgetUsd - value;
+  return goal - value / h.budgetUsd >= s.band - 1e-9 && cents(want) < 1 ? Math.max(0, cents(want)) : undefined;
+}
+
+/**
  * A weight agent's next order. Its position is its target share × its own budget: it buys or sells the difference,
  * at the coin's price, once the share it holds is `band` or more away from the target. A buy never takes the cost of
  * what it holds past the budget, and stays within the vault's per-trade limit; a sell never sells more than it holds.
