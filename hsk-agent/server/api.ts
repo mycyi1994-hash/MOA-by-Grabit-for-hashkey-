@@ -340,7 +340,9 @@ export function createApi(env: Env, opts: { store?: AutoStore; shares?: ShareSto
         // ai: 'off' with no key; 'failing' while the last call to the model (the chat's or Moa AI's) failed; else 'on'.
         // anchor: Moa AI's decisions on chain: 'off' (the default), 'on', or 'failing' with the reason in anchorWhy.
         const anchor = anchorNow();
-        return send(200, { ok: true, vaults: serviceOn(base) ? 'on' : 'demo', factory: factory === 'ok' ? 'ok' : factory === 'none' ? 'not configured' : factory === 'old' ? 'not the current version' : 'not reachable', ai: !env.ANTHROPIC_API_KEY ? 'off' : aiFailing() ? 'failing' : 'on', anchor: anchor.state, ...(anchor.reason ? { anchorWhy: anchor.reason } : {}) });
+        // commit: the source this server was built from, as the host reports it (Render sets RENDER_GIT_COMMIT); absent elsewhere.
+        const commit = env.RENDER_GIT_COMMIT ? env.RENDER_GIT_COMMIT.slice(0, 7) : undefined;
+        return send(200, { ok: true, vaults: serviceOn(base) ? 'on' : 'demo', factory: factory === 'ok' ? 'ok' : factory === 'none' ? 'not configured' : factory === 'old' ? 'not the current version' : 'not reachable', ai: !env.ANTHROPIC_API_KEY ? 'off' : aiFailing() ? 'failing' : 'on', anchor: anchor.state, ...(anchor.reason ? { anchorWhy: anchor.reason } : {}), ...(commit ? { commit } : {}) });
       }
       if (req.url === '/api/moa' && req.method === 'POST') {
         const body = await posted();
