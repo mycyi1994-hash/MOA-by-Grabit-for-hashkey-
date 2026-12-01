@@ -13,7 +13,8 @@ import { cleanVaultChange, type VaultChange } from '../src/chatOrders.ts';
 import { BASKET_HOW } from '../src/quantText.ts';
 
 const usd = (v: number) => `$${Math.abs(v - Math.round(v)) < 0.005 ? Math.round(v) : v.toFixed(2)}`;
-const STATE = { paused: 'paused', confirm: 'waiting for the user to answer its order', done: 'budget used up', working: 'running', waiting: 'running, waiting for its next chance' } as const;
+// A paused agent is said in words the model cannot read as working (it once said a paused agent was "working").
+const STATE = { paused: 'paused by the user: NOT working, it does nothing until the user resumes it', confirm: 'waiting for the user to answer its order', done: 'budget used up', working: 'running', waiting: 'running, waiting for its next chance' } as const;
 const CHECKS = { hour: 'every hour', '4h': 'every 4 hours', day: 'once a day', week: 'once a week' } as const;
 const pace = (a: MineAgent) => (a.kind === 'collect' ? 'buys once a day by its rule' : a.kind === 'plan' ? (a.paceEditable ? `buys ${CHECKS[a.checks]}` : 'its plan has no buying step') : a.rule === 'aiPilot' ? 'its share is set every 4 hours' : a.rule === 'basket' ? BASKET_HOW.en : `decides when its candle closes, ${CHECKS[a.checks]}`);
 
@@ -49,7 +50,7 @@ export function mineTool(mine: MineSummary | null, vault: unknown) {
       pace: pace(a), paceCanChange: a.paceEditable,
     })),
     ...(t.count > mine.agents.length ? { notListed: t.count - mine.agents.length } : {}),
-    total: { agents: t.count, budgetUsd: t.budgetUsd, spentUsd: t.spentUsd, coinsValueNowUsd: t.valueUsd, profitOrLossUsd: t.pnlUsd ?? 'not known: nothing has filled yet' },
+    total: { agents: t.count, working: mine.agents.filter((a) => a.state !== 'paused' && a.state !== 'done').length, paused: mine.agents.filter((a) => a.state === 'paused').length, budgetUsd: t.budgetUsd, spentUsd: t.spentUsd, coinsValueNowUsd: t.valueUsd, profitOrLossUsd: t.pnlUsd ?? 'not known: nothing has filled yet' },
     vault: vault ?? (mine.demo ? 'none (demo)' : 'not read'),
   };
 }

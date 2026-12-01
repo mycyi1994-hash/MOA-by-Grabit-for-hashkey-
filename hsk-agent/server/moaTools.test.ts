@@ -133,3 +133,11 @@ test('the server takes a plan’s new pace from its owner and nothing else of th
   assert.deepEqual(withPace(had, { type: 'custom', goal: '', plan: { steps: [{ kind: 'accumulate', asset: 'ETH', every: 'minute' as never }], missing: [] } }), had, 'a pace that is not one is ignored');
   assert.deepEqual(withPace(had, { type: 'custom' } as never), had, 'a plan that is not one is ignored');
 });
+
+test('a paused agent is told to the model as not working, and the total counts working and paused apart', async () => {
+  const agent = (id: string, state: 'paused' | 'working') => ({ id, name: id, coin: 'BTC', state, mode: 'ask', kind: 'position', rule: 'basket', budgetUsd: 100, perBuyUsd: null, spentUsd: 0, holds: 0, valueUsd: 0, atCost: false, pnlUsd: null, pnlPct: null, paceEditable: false, checks: 'day' });
+  const out = mineTool({ demo: true, agents: [agent('a', 'paused'), agent('b', 'working')], total: { count: 2, budgetUsd: 200, spentUsd: 0, valueUsd: 0, pnlUsd: null } } as never, null) as { agents: { state: string }[]; total: { working: number; paused: number } };
+  assert.match(out.agents[0].state, /NOT working/);
+  assert.equal(out.agents[1].state, 'running');
+  assert.deepEqual([out.total.working, out.total.paused], [1, 1]);
+});
