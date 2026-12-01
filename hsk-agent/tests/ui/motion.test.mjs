@@ -124,14 +124,22 @@ describe('amounts count up, and end on the exact figure', () => {
     await page.locator('.mp-tabs [data-tab="market"]').click();
     await page.locator('.mp-list .mc[data-agent]').first().waitFor({ timeout: 90_000 });
     await page.selectOption('#mp-tier', 'all');
+    // (Round 13: "never on screen" is measured, not assumed: clicking "Show more" scrolls the page down to it, so the
+    // cards it passes have been on screen. The deepest point the window reached is kept.)
+    await page.evaluate(() => { window.__deep = scrollY + innerHeight; addEventListener('scroll', () => { window.__deep = Math.max(window.__deep, scrollY + innerHeight); }); });
     await page.locator('.mp-more').click();
     await page.waitForFunction(() => document.querySelectorAll('.mp-list .mc[data-agent]').length >= 12, null, { timeout: 10_000 });
+    const deep = await page.evaluate(() => Math.max(window.__deep, scrollY + innerHeight));
     await page.evaluate(() => scrollTo(0, 0));
     // Cards below the fold wait in their final state; they are not animating out of sight.
-    const phases = await page.evaluate(() => [...document.querySelectorAll('.mc[data-m]')].map((el) => { const top = el.getBoundingClientRect().top; return { m: el.dataset.m, on: top < innerHeight - 60, below: top >= innerHeight }; }));
+    const phases = await page.evaluate(() => [...document.querySelectorAll('.mc[data-m]')].map((el) => { const top = el.getBoundingClientRect().top; return { m: el.dataset.m, list: !!el.closest('.mp-list'), top: top + scrollY, on: top < innerHeight - 60, below: top >= innerHeight }; }));
     assert.ok(phases.length >= 12, 'there are many cards');
     assert.ok(phases.filter((p) => p.below).length >= 6, 'most are below the fold');
-    assert.ok(phases.filter((p) => p.below && p.m === 'off').length >= 6, 'cards that were never on screen have not played');
+    // Only the list's own cards: the liquidity cards sit right under "Show more", come on screen when it is clicked and
+    // are then pushed down by the page it adds, so where they end up says nothing about whether they were seen.
+    const never = phases.filter((p) => p.list && p.top > deep);
+    assert.ok(never.length >= 3, `cards the window never reached (${never.length})`);
+    assert.ok(never.every((p) => p.m === 'off'), `cards that were never on screen have not played: ${JSON.stringify(never)}`);
     assert.ok(phases.filter((p) => p.on).every((p) => p.m === 'run' || p.m === 'done'), 'the cards on screen play');
     await settled(page);
     const first = await counts(page);

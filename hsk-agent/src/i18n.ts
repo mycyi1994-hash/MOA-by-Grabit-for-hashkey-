@@ -2532,7 +2532,7 @@ const ko: typeof en = {
     dipLadder: ['깊을수록 더 사기', '많이 내려갈수록 더 많이 사요'],
     crashCatcher: ['급락 받기', '큰 하락에 대비해 아래로 넓게'],
     takeProfit: ['오를 때 조금씩 팔기', '오르는 동안 나눠 팔아요'],
-    rangeFees: ['좁게 수수료 벌기', '가까이에 몰아 자주 사고팔아요'],
+    rangeFees: ['좁게 수수료 벌기', '가까이 모아 자주 사고팔아요'],
     wideGrid: ['넓게 깔아두기', '위아래로 넓게 깔고 오래 둬요'],
   },
   lpsStratSay: (name, line) => `${name}: ${line}.`,

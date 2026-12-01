@@ -107,7 +107,10 @@ describe('the board under the chart has the six on its DEX side', () => {
       const rows = lp.locator('.hz-lp-row[data-lp]');
       assert.deepEqual(await rows.evaluateAll((xs) => xs.map((x) => x.dataset.lp)), IDS);
       for (const id of IDS) assert.match(await lp.locator(`[data-lp="${id}"] .hz-name`).innerText(), new RegExp(NAMES[id]));
-      // Compact: a grid, each row about as tall as an agent's row.
+      // Compact: a grid, each row about as tall as an agent's row. (Measured once the page's fonts are in: before that a
+      // wider fallback font wraps the lines and every row reads taller than it will be.)
+      await page.evaluate(() => document.fonts.ready);
+      await page.waitForTimeout(300);
       const tops = await rows.evaluateAll((xs) => [...new Set(xs.map((x) => Math.round(x.getBoundingClientRect().top)))]);
       assert.equal(tops.length, lines, `${lines} rows (${tops})`);
       const box = await lp.boundingBox();
