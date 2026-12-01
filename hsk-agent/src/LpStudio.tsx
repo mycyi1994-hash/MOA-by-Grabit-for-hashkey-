@@ -15,7 +15,7 @@ import type { VaultInfo } from './parts.tsx';
 import { Icon, type IconName } from './Icons.tsx';
 import { NANO_REFRESH_MS } from './nano.ts';
 import { sidesFor, widthFor } from './lpTalk.ts';
-import { LP_STRATEGIES, strategyPlan, type LpStrategy, type LpStrategyId } from './lpStrategies.ts';
+import { LP_STRATEGIES, strategyOf, strategyPlan, type LpStrategy, type LpStrategyId } from './lpStrategies.ts';
 import LpBlocks from './LpBlocks.tsx';
 import type { DragLine, LadderStep, Zone } from './Trade.tsx';
 import { allocate, coinQty, fullFill, holdingsAt, maxUsd, money, priceText, SMALL_SIDE_USD, type Wallet } from './lpAmount.ts';
@@ -63,8 +63,8 @@ export default function LpStudio({ plan, setPlan, vault, onClose, onAsset, onSay
   const [preview, setPreview] = useState<LpPlan | null>(null);
   // Step 1 starts on the ready-made strategies; setting it up by hand is one tap away.
   const [mode, setMode] = useState<'strat' | 'own'>('strat');
-  // Opened with a ready-made strategy (from under the chart): that strategy starts picked.
-  const [strat, setStrat] = useState<LpStrategyId | null>(() => LP_STRATEGIES.find((x) => { const w = widthFor(x.reachPct); return x.goal === plan.goal && x.shape === plan.shape && w.step === plan.step && w.perSide === plan.perSide; })?.id ?? null);
+  // Opened with a ready-made strategy (from under the chart, or a card in the agent market): that strategy starts picked.
+  const [strat, setStrat] = useState<LpStrategyId | null>(() => strategyOf(plan));
   // The block editor (under the chart, or in the panel on a phone), its undo history, and the risk line's detail.
   const [blocks, setBlocks] = useState(false);
   const [hist, setHist] = useState<{ back: Snap[]; fwd: Snap[] }>({ back: [], fwd: [] });

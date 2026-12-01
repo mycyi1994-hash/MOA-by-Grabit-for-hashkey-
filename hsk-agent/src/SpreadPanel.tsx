@@ -20,7 +20,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Agent } from './agents.ts';
 import type { Asset } from './intent.ts';
 import { useT } from './i18n.ts';
-import ReadStamp from './ReadStamp.tsx';
 import { Icon } from './Icons.tsx';
 import { authHeaders, useSession } from './account.ts';
 import { book, type HiredAgent } from './runner.ts';
@@ -29,7 +28,7 @@ import * as cex from './cex.ts';
 import { breakEvenDays, carryMoney, carryOf } from './carry.ts';
 import { startCex } from './cexStart.tsx';
 import { useCexSwitch } from './cexTrade.ts';
-import { gapHistory, gapOf, hunterAgent, hunterRun, hunterState, KEEP_DAYS, lastOf, liveSpread, MIN_MOVES, POOL_FEE, REF_USD, roundTrip, TAKER_FEE, tripAmounts, usualGross, usualSeries, usualTrip, vaultStats, type GapPoint, type Spread } from './spread.ts';
+import { gapHistory, gapOf, hunterAgent, hunterRun, hunterState, KEEP_DAYS, lastOf, liveSpread, MIN_MOVES, POOL_FEE, REF_USD, roundTrip, TAKER_FEE, tripAmounts, usualGross, usualSeries, usualTrip, type GapPoint, type Spread } from './spread.ts';
 
 /** The three strategies, in card order. `hunt` is the spread hunter (agent id `spread-<ASSET>`). */
 export const ARB_KINDS = ['hunt', 'arb2', 'carry'] as const;
@@ -41,7 +40,6 @@ const PERP_COINS = cex.MARKETS.filter((m) => m.kind === 'perp');
 
 /** A share as a signed percentage; one that rounds to nothing is a plain 0%. */
 const pc = (v: number, d = 2) => (Number(Math.abs(v * 100).toFixed(d)) === 0 ? '0%' : `${v > 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(d)}%`);
-const usd = (v: number) => (v >= 1_000_000 ? `$${(v / 1e6).toFixed(1)}M` : `$${Math.round(v).toLocaleString('en-US')}`);
 /** Money with its sign; under ten cents a third decimal, so a small amount does not round to nothing. */
 const money = (v: number) => { const a = Math.abs(v); return `${v > 0 ? '+' : v < 0 ? '−' : ''}$${a > 0 && a < 0.095 ? a.toFixed(3) : a.toFixed(2)}`; };
 
@@ -164,8 +162,6 @@ export default function SpreadPanel({ asset, onHire, focus }: {
 
   const all = Array.isArray(hist) ? hist : [];
   const shown = useMemo(() => lastOf(all, days * 86_400_000), [all, days]);
-  // The footer reads the window against the usual gap measured from the whole record (as the hunter does).
-  const stats = useMemo(() => { const win = new Set(shown); return vaultStats(all, (p) => win.has(p)); }, [all, shown]);
   const hunter = useMemo(() => hunterAgent(asset, all), [asset, all]);
   const run = useMemo(() => hunterRun(all), [all]);
   const hs = hunterState(all);
@@ -194,7 +190,6 @@ export default function SpreadPanel({ asset, onHire, focus }: {
   const span = (ms: number) => (ms >= 86_400_000 ? t.sxDaysN(Math.floor(ms / 86_400_000)) : ms >= 3_600_000 ? t.sxHoursN(Math.floor(ms / 3_600_000)) : t.sxMinsN(Math.max(0, Math.floor(ms / 60_000))));
   const locale = lang === 'ko' ? 'ko-KR' : 'en-US';
   const when = (ms: number) => new Date(ms).toLocaleString(locale, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-  const day = (ms: number) => new Date(ms).toLocaleDateString(locale, { month: 'short', day: 'numeric' });
   const s = now === 'loading' ? null : now;
 
   /* ----- card 1: what a round trip from the vault costs and leaves, for the amount picked ----- */
@@ -249,11 +244,10 @@ export default function SpreadPanel({ asset, onHire, focus }: {
     <div className="sx" ref={root}>
       <div className="sx-cards">
         {/* 1. From the vault, today: the spread hunter. */}
-        <article className={cardClass('hunt')} data-kind="hunt" data-asset={asset} data-rt={at100?.cost} data-net={at100?.left} data-gross={at100?.gross} data-usual={usual} data-moves={Array.isArray(hist) ? run.moves : undefined}>
+        <article className={cardClass('hunt')} data-kind="hunt" data-asset={asset} data-rt={at100?.cost} data-net={at100?.left} data-gross={at100?.gross} data-usual={usual} data-moves={Array.isArray(hist) ? run.moves : undefined} data-trades={Array.isArray(hist) && !hs.building ? hunter.trades : undefined}>
           <header>
             <span className="sx-tag ok">{t.sxVaultTag}</span>
             <h3>{t.sxKind.hunt.name}</h3>
-            <p>{t.s10HuntLine}</p>
           </header>
           {toggle('hunt')}
           <div className="sx-num">
@@ -263,10 +257,6 @@ export default function SpreadPanel({ asset, onHire, focus }: {
                 <b className={s.gap < 0 ? 'cheap' : 'dear'}>{pc(s.gap)}</b>
                 <span className="sx-side">{s.gap < 0 ? t.sxCheap : t.sxDear}</span>
               </>}
-              {/* the pool price above: the block it was read at (it rides on the read itself) and how long ago */}
-              {s?.at !== undefined && <ReadStamp block={s.block} at={s.at} />}
-              {/* what the conditional figure rests on: the pool's usual gap, and whether anyone trades it */}
-              {Array.isArray(hist) && hist.length > 0 && <p className="sx-usual">{usual !== undefined && <>{t.s10Usual(pc(usual))} · </>}{t.s10Moves(run.moves)}</p>}
             </div>
             {s && (hist === null ? <div className="skel" style={{ height: 30, width: '70%' }} /> : usual === undefined ? <p className="sx-none">{t.s10UsualUnknown}</p> : cheaper ? <>
               <div className="sx-pick">
@@ -277,11 +267,9 @@ export default function SpreadPanel({ asset, onHire, focus }: {
                 {cap !== undefined && <small className="sx-cap">{t.sxCap(String(cap))}</small>}
               </div>
               {trip ? (
-                <div className="sx-trip" data-amount={amount}>
+                <div className="sx-trip" data-amount={amount} data-cost={trip.cost} data-gross={trip.gross}>
                   <small>{t.s10IfUsual}</small>
                   <b className="sx-left" data-v={trip.left}>{money(trip.left * amount)}</b>
-                  {/* how that number comes about: how much cheaper than usual, in money, less what the two swaps cost */}
-                  <span className="sx-cost" data-v={trip.cost} data-gross={trip.gross}>{t.s10TripSum(money(trip.gross * amount).replace('+', ''), money(trip.cost * amount).replace('+', ''))}</span>
                 </div>
               ) : <p className="sx-none">{t.sxNoDepth}</p>}
             </> : <p className="sx-flat">{t.s10NotCheaperUsual}</p>)}
@@ -290,7 +278,6 @@ export default function SpreadPanel({ asset, onHire, focus }: {
           {hunter.runnable ? <button className="b-primary b-block sx-go" onClick={() => onHire(hunter)}>{t.sxHire}</button>
             : Array.isArray(hist) && hs.building ? <p className="sx-go sx-opens">{t.p10ArbOpens}</p> : null}
           <p className="sx-state" data-state={hunterState1}><i aria-hidden /><span>{hunterLine}</span></p>
-          {Array.isArray(hist) && !hs.building && <p className="sx-rec">{hunter.trades === 0 ? t.sxNoBuysYet : t.sxPast(hunter.trades, span(hunter.days * 86_400_000), pc(hunter.total - hunter.hold, 1))}</p>}
           {more([t.s10RuleIn, t.s10Exit])}
         </article>
 
@@ -299,7 +286,6 @@ export default function SpreadPanel({ asset, onHire, focus }: {
           <header>
             <span className="sx-tag">{t.sxNeedsCex}</span>
             <h3>{t.sxKind.arb2.name}</h3>
-            <p>{s?.side === 'poolDear' ? t.sxArb2Dear : t.sxKind.arb2.line}</p>
           </header>
           {toggle('arb2')}
           <div className="sx-num">
@@ -307,8 +293,6 @@ export default function SpreadPanel({ asset, onHire, focus }: {
             {now === 'loading' ? <div className="skel" style={{ height: 30, width: '50%' }} />
               : !s || !crossOk ? <b className="sx-big none">{t.sxNotRead}</b>
               : <b className="sx-big" data-v={net100}>{money(net100! * REF_USD)}</b>}
-            {/* A break-even under the smallest size is no opportunity anyone can use: say so, not "worth it up to $2". */}
-            {s && <p className="sx-sub">{s.breakEven === undefined ? t.sxNoDepth : s.breakEven >= (s.sizes[0]?.usd ?? 0) ? t.sxBreak(usd(s.breakEven)) : s.breakEven > 0 ? t.sxTiny(usd(s.breakEven)) : t.sxNoBreak}</p>}
           </div>
           {/* Team D1: with exchange orders off this only previews (cexStart.tsx); it never looks like a start. */}
           <button className="b-secondary b-block sx-go" data-cex="arb2" data-preview={cexOn ? undefined : ''} onClick={() => startCex({ kind: 'arb2', asset })}>{cexOn ? t.sxStart : t.d1Preview}</button>
@@ -321,27 +305,23 @@ export default function SpreadPanel({ asset, onHire, focus }: {
           <header>
             <span className="sx-tag">{t.sxNeedsCex}</span>
             <h3>{t.sxKind.carry.name}</h3>
-            <p>{t.sxKind.carry.line}</p>
           </header>
           {toggle('carry')}
           {!perp ? <div className="sx-num"><p className="sx-flat">{t.sxNoPerp(asset)}</p></div> : (
             <div className="sx-num">
               {fh === undefined ? <div className="skel" style={{ height: 30, width: '80%' }} />
                 : !carry || !cm ? <b className="sx-big none">{t.sxFundErr}</b>
-                : <b className={`sx-big words${cm.side === 'pay' ? ' pay' : ''}`} data-side={cm.side} data-day={carry.day}>{(cm.side === 'pay' ? t.sxCarryPay : t.sxCarryEarn)(CARRY_USD.toLocaleString('en-US'), cm.day.toFixed(2))}</b>}
+                : <b className={`sx-big words${cm.side === 'pay' ? ' pay' : ''}`} data-side={cm.side} data-day={carry.day} data-be={be ? Math.round(be.days) : be === null ? 'never' : undefined}>{(cm.side === 'pay' ? t.sxCarryPay : t.sxCarryEarn)(CARRY_USD.toLocaleString('en-US'), cm.day.toFixed(2))}</b>}
               {/* how long the average funding takes to pay back the pool's round trip at this size */}
-              {carry && cm && <p className="sx-sub sx-be" data-days={be ? Math.round(be.days) : be === null ? 'never' : ''}>{be ? t.sxBreakEven(Math.max(1, Math.round(be.days)).toLocaleString(lang === 'ko' ? 'ko-KR' : 'en-US'), money(be.cost * CARRY_USD).replace('+', '')) : be === null ? t.sxNoBreakEven : s === null ? t.sxBreakEvenUnread : null}</p>}
               <dl className="sx-rates">
                 <div data-k="now"><dt>{rateNow !== undefined || !lastSettled ? t.sxFundNow : t.sxFundLast}<small>{t.sxPer8h}</small></dt><dd>{rateNow !== undefined ? pc(rateNow, 3) : lastSettled ? pc(lastSettled.rate, 3) : t.sxNotRead}</dd></div>
                 <div data-k="day"><dt>{t.sxPerDay}</dt><dd>{carry ? pc(carry.day, 3) : t.sxNotRead}</dd></div>
                 <div data-k="year"><dt>{t.sxPerYear}</dt><dd>{carry ? pc(carry.year, 1) : t.sxNotRead}</dd></div>
               </dl>
-              {carry && <p className="sx-sub sx-range">{t.sxFundRange(day(carry.from), day(carry.to), carry.n)}</p>}
             </div>
           )}
           {perp && <button className="b-secondary b-block sx-go" data-cex="carry" data-preview={cexOn && sw?.futures === 'on' ? undefined : ''} onClick={() => startCex({ kind: 'carry', asset })}>{cexOn && sw?.futures === 'on' ? t.sxStart : t.d1Preview}</button>}
           {cexState(true)}
-          <p className="sx-rec sx-left-out">{t.sxCarryLeftOut}</p>
           {more([t.sxCarryNeg])}
         </article>
       </div>
@@ -359,10 +339,9 @@ export default function SpreadPanel({ asset, onHire, focus }: {
             : hist === 'error' ? <p className="sx-none">{t.sxHistErr}</p>
             : shown.length < 2 ? <p className="sx-none">{shown.length ? t.sxFew(shown.length) : t.sxNoRecords}</p>
             : <GapChart pts={shown} all={all} from={from} to={to} />}
-          {shown.length >= 2 && <p className="sx-hist-foot">{t.s10Outside(stats.beat, stats.n)}</p>}
         </section>
         <section className="sx-funds" aria-label={t.sxFunding}>
-          <header><b>{t.sxFunding}</b><span className="sx-legend">{t.sxFundEvery}</span></header>
+          <header><b>{t.sxFunding}</b></header>
           <div className="sx-funds-row">{PERP_COINS.map((m) => <FundStrip key={m.base} coin={m.base} xs={fund[m.base]} />)}</div>
         </section>
       </div>

@@ -81,7 +81,7 @@ export function VaultCard({ vault, onReload }: { vault: VaultInfo | null; onRelo
     <section className={`vault-card${on ? ' on' : ''}`}>
       <header className="vc-head">
         <span className="vc-ic" aria-hidden><Icon name="shield" size={18} /></span>
-        <span className="vc-title"><b>{t.vcCardTitle}</b><small>{t.vcCardSub}</small></span>
+        <span className="vc-title"><b>{t.vcCardTitle}</b></span>
         <span className={`vm-state${on ? ' on' : ''}`}><i />{stateText(t, vaultWhy(vault))}</span>
         {on && vault?.localFork && <span className="fork-badge">{t.localFork}</span>}
         {on && vault!.vault && <span className="vc-addr"><CopyAddress value={vault!.vault} label={t.copyAddress} done={t.addressCopied} /><a href={`?vault=${vault!.vault}`}>{t.vcPublic}</a>{vault!.explorerUrl && <a href={vault!.explorerUrl} target="_blank" rel="noreferrer">{t.vcExplorer} ↗</a>}</span>}

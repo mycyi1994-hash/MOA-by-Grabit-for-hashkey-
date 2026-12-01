@@ -37,8 +37,8 @@ describe('hire sheet amounts', () => {
       assert.equal(await page.locator('.modal .hire-times').innerText(), '신호가 켜지면 $100어치를 한 번에 사요.');
       let said = await lines(page);
       assert.ok(!said.includes('나눠 살 때마다 물어봐요.'), said.join(' | '));
-      // Copy sweep (changed on purpose): the sell line is one sentence; the "fills again next time" tail is gone.
-      assert.ok(said.includes('신호가 꺼지면 모두 팔아요.'), said.join(' | '));
+      // changed on purpose: owner's copy sweep. No sell line under the amounts: the sheet says what the amounts do, once.
+      assert.ok(!said.includes('신호가 꺼지면 모두 팔아요.'), said.join(' | '));
       assert.ok(!said.some((x) => /최대 \d+번 나눠 사요/.test(x)), 'not the collect agent’s “up to N buys”');
       assert.deepEqual(await page.locator('.modal .hire-checks li').allInnerTexts(), ['예산보다 많이 들고 있지 않아요', '내 에이전트에서 언제든 멈춰요', '출금은 나만 할 수 있어요']);
       assert.doesNotMatch(await page.locator('.modal').innerText(), /위쪽 바/);
@@ -64,15 +64,16 @@ describe('hire sheet amounts', () => {
     });
   }
 
-  // round 10 (C2): the basket says how often it looks and trades in the one sentence its card and the chat use
-  test('a weight agent (the default basket) holds a share of its budget, with its own band', async () => {
+  test('a weight agent (the default basket): one budget, no per-buy amount, no sentence under it', async () => {
     const { page, errors, done } = await openAt({ width: 1210, height: 935 }, 'ko');
     await firstRow(page);
     await press(page, '.hz-col .hz-row[data-agent^="basket-"] .hz-act');
     await page.waitForSelector('.modal #hire-budget', { timeout: 10_000 });
     assert.equal(await page.locator('.modal #hire-per').count(), 0, 'no per-buy amount');
-    // Copy sweep (changed on purpose): "never more than the budget" is the checklist's first line, not repeated here.
-    assert.equal(await page.locator('.modal .hire-times').innerText(), '이 예산 중 일부를 코인으로 들어요. 한 달에 한 번 보고, 비중이 25%p 넘게 바뀔 때만 사고팔아요.');
+    // changed on purpose: owner's copy sweep. No sentence under the budget: the sheet's first line already says what the basket does, and
+    // "never more than the budget" is the checklist's first line.
+    assert.equal(await page.locator('.modal .hire-times').count(), 0);
+    assert.match(await page.locator('.modal .hire-who p').innerText(), /절반은 늘 들고/);
     assert.equal(await page.locator('.modal .hire-checks li').first().innerText(), '예산보다 많이 들고 있지 않아요');
     assert.deepEqual(errors, []);
     await done();

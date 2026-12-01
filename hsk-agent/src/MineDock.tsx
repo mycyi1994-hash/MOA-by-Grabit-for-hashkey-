@@ -18,7 +18,7 @@ import { vaultWhy, type VaultInfo } from './parts.tsx';
 import type { Agent } from './agents.ts';
 import { Icon } from './Icons.tsx';
 import { pct } from './AgentCard.tsx';
-import { isRunning, Mark, ruleLine } from './AgentLive.tsx';
+import { isRunning, Mark } from './AgentLive.tsx';
 import { RollNum } from './motion.tsx';
 import { budgetUsed, hasPaper, weightTooSmall, type HiredAgent } from './runner.ts';
 import { hiredName, money, qtyText, skipText, statusText, whyText } from './hiredText.ts';
@@ -153,8 +153,6 @@ export default function MineDock({ hired, quotes, vault, vaultFailed = false, no
   const short = usdt !== undefined && sum.left > usdt + 0.005;
   const used = sum.budget > 0 ? Math.min(1, sum.spent / sum.budget) : 0;
   const inCoins = usdt !== undefined && sum.coins + usdt > 0 ? sum.coins / (sum.coins + usdt) : undefined;
-  const live = quotes.map((q) => (q.poolSource.state === 'live' ? q.poolSource.at : 0)).reduce((a, b) => Math.max(a, b), 0);
-  const priceTime = live ? new Date(live).toLocaleTimeString(loc(lang), { hour: '2-digit', minute: '2-digit' }) : '';
   const hit = active ? rows.find((r) => r.h.id === active) : undefined;
 
   const skew = run.s ? run.gotAt - run.s.now : 0;
@@ -168,16 +166,16 @@ export default function MineDock({ hired, quotes, vault, vaultFailed = false, no
       <section className="md-zone md-sum" aria-label={t.pfTitle}>
         <header className="md-head">
           <h3>{t.pfTitle}</h3>
-          {noVault && <span className="fork-badge">{t.offDemoTag}</span>}
-          {/* While the vault is read nothing is claimed; with no vault the count says demo, never "작동 중" in green. */}
+          {/* While the vault is read nothing is claimed; with no vault the count says demo (one pill, not a second 데모
+              badge beside it), never "작동 중" in green; with nothing running, nothing is said. */}
           {why === 'wait' ? null : noVault ? <span className="pf-live" data-demo><i aria-hidden />{t.d1DemoCount(rows.length)}</span>
-            : <span className={`pf-live${running ? ' on' : ''}`}><i aria-hidden />{running ? t.pfRunning(running) : t.pfNoneRunning}</span>}
+            : running > 0 && <span className="pf-live on"><i aria-hidden />{t.pfRunning(running)}</span>}
         </header>
         {noVault && <p className="md-note md-demo" role="note">{t.mdDemoLine}</p>}
         {short && (
-          <p className="md-warn" role="status">
+          <p className="md-warn" role="status" data-left={sum.left} data-has={usdt}>
             <Icon name="shield" size={16} />
-            <span><b>{t.mdShortLead(money(sum.left - usdt!))}</b> {t.mdShortDo}<small>{t.mdShortWhy(money(sum.left), money(usdt!))}</small></span>
+            <span><b>{t.mdShortLead(money(sum.left - usdt!))}</b> {t.mdShortDo}</span>
           </p>
         )}
         <div className="md-sum-body">
@@ -222,7 +220,6 @@ export default function MineDock({ hired, quotes, vault, vaultFailed = false, no
             </li>
           ))}
         </ul>}
-        <p className="md-note md-price">{priceTime ? t.pfPriceAt(priceTime) : t.pfPriceWait}</p>
       </section>
 
       <div className="md-side">
@@ -239,7 +236,6 @@ export default function MineDock({ hired, quotes, vault, vaultFailed = false, no
               const used = budgetUsed(h);
               const frac = h.budgetUsd > 0 ? Math.min(1, used / h.budgetUsd) : 0;
               const pill = st === 'confirm' ? 'ask' : isRunning(st) ? 'on' : 'off';
-              const rule = ruleLine(t, h);
               return (
                 <li key={h.id} className={`md-row st-${st}${active === h.id ? ' on' : ''}`} data-hired={h.id} style={{ '--agent': r.color } as CSSProperties}
                   onPointerEnter={(e) => point(e, h.id)} onPointerLeave={() => setActive(null)}>
@@ -250,8 +246,6 @@ export default function MineDock({ hired, quotes, vault, vaultFailed = false, no
                       <span className="md-meta"><span className={`st-pill ${pill}`}><i aria-hidden />{busy ? t.stSending : statusText(t, h, now)}</span><small>{h.asset}</small></span>
                     </span>
                   </div>
-                  {/* what it does, in its rule's own words: shown where a short list leaves the room */}
-                  {rule && <p className="md-rule" title={rule}>{rule}</p>}
                   <dl className="md-nums">
                     <div className="md-budget">
                       <dt>{t.thBudget}</dt>
@@ -327,13 +321,6 @@ export default function MineDock({ hired, quotes, vault, vaultFailed = false, no
             </ol>
           ) : (
             <div className="md-evs-none"><b>{t.mdQuiet}</b></div>
-          )}
-          {/* The agents with nothing on record: said, never filled in. */}
-          {feed.items.length > 0 && feed.quiet.length > 0 && (
-            <p className="md-quiet" data-quiet={feed.quiet.join(' ')}>
-              <span className="md-quiet-who">{feed.quiet.map((id) => { const r = rowOf(id); return r ? <i key={id} style={{ background: r.color }} title={hiredName(t, r.h)} /> : null; })}</span>
-              <span>{feed.quiet.map((id) => { const r = rowOf(id); return r ? hiredName(t, r.h) : ''; }).filter(Boolean).join(', ')} · {t.mdQuiet}</span>
-            </p>
           )}
           {feed.more > 0 && <button className="md-more all" onClick={onAll}>{t.mdRecords} →</button>}
         </section>

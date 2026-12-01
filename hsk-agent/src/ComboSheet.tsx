@@ -63,14 +63,13 @@ export default function ComboSheet({ parts, vault, onClose, onConfirm, onOneByOn
             {hires.map(({ part: p, amounts }) => (
               <li key={p.role} className="mixs-part" data-part={p.agent.id} data-budget={amounts.budgetUsd}>
                 <Face rule={p.agent.rule} base={p.agent.base} size="md" />
-                <span className="mixs-name"><b>{name(p)}{p.agent.ai && <AiBadge sm />}</b><small>{p.agent.ai ? t.aiHireWarn : t.agPlain[p.agent.rule]}</small></span>
+                <span className="mixs-name"><b>{name(p)}{p.agent.ai && <AiBadge sm />}</b></span>
                 <span className="mixs-amt"><b>${money(amounts.budgetUsd)}</b><small>{p.share}%</small></span>
               </li>
             ))}
           </ul>
           {!valid && <p className="hire-sub warn">{t.cbLow}</p>}
         </div>
-        <p className="hire-sub mixs-ask">{t.cbAsk}</p>
         {wallet && <p className="hire-sub warn mixs-seq">{t.cbSeq(parts.length)}</p>}
         {real && <p className="hire-sub">{t.hsVault}: {limitsText(t, vault!)}{vault!.stopLossBps ? ` · ${t.lmStopShort(String(vault!.stopLossBps / 100))}` : ''}</p>}
         <ul className="hire-checks">{t.hsChecks.map((c) => <li key={c}><Icon name="check" size={16} />{c}</li>)}</ul>

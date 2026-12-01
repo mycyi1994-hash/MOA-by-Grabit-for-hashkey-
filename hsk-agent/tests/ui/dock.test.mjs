@@ -13,8 +13,8 @@ after(close);
 
 const WORDS = {
   // Round 9: exchange orders are off on this server, so the CEX option says so on its face and its actions only preview.
-  en: { dex: 'DEX strategies', cex: 'CEX · off', hire: 'Hire', preview: 'Preview', dexLine: /trade on HSKSwap.*your vault/, cexLine: /HashKey exchange.*No orders are sent there yet/ },
-  ko: { dex: 'DEX 전략', cex: 'CEX · 꺼짐', hire: '맡기기', preview: '미리보기', dexLine: /HSKSwap에서, 내 금고 돈으로 거래해요/, cexLine: /HashKey 거래소에서.*아직 주문은 보내지 않아요/ },
+  en: { dex: 'DEX strategies', cex: 'CEX · off', hire: 'Hire', preview: 'Preview', cexLine: /HashKey exchange.*No orders are sent there yet/ },
+  ko: { dex: 'DEX 전략', cex: 'CEX · 꺼짐', hire: '맡기기', preview: '미리보기', cexLine: /HashKey 거래소에서.*아직 주문은 보내지 않아요/ },
 };
 
 const side = (page, v) => page.locator(`.vn-switch button[data-venue="${v}"]`);
@@ -32,7 +32,9 @@ describe('DEX strategies / CEX strategies under the chart', () => {
         // The switch: two options with these exact words, DEX selected.
         assert.deepEqual(await page.locator('.vn-switch button').allInnerTexts(), [w.dex, w.cex]);
         assert.equal(await side(page, 'dex').getAttribute('aria-pressed'), 'true');
-        assert.match(await page.locator('.vn-line').innerText(), w.dexLine);
+        // changed on purpose: owner's copy sweep. The DEX side has no caption line; the CEX side keeps its one line,
+        // because there it changes what a press does.
+        assert.equal(await page.locator('.vn-line').count(), 0);
         // The DEX side: each agent once, each marked as trading on the DEX, Moa AI, the default and the hunter among them.
         await page.locator('.hz-row.ai').waitFor({ timeout: 30_000 });
         const dex = await listed(page);
@@ -80,41 +82,45 @@ describe('DEX strategies / CEX strategies under the chart', () => {
     assert.equal(await page.locator('.vn-hold').count(), 1);
     assert.match((await page.locator('.vn-hold').innerText()).replace(/\s+/g, ' '), /^Just holding BTC \$[\d,]+$/);
     assert.equal((await page.locator('.tk').innerText()).match(/Just holding BTC/g).length, 1, 'holding is the comparison once, not a row in every list');
-    // The line over the columns still says plainly that no agent has beaten holding for sure.
-    assert.match(await page.locator('.hz-line[data-kind]').innerText(), /holding|history/i);
+    // changed on purpose: owner's copy sweep. No line over the columns and no cost footnote in the bar.
+    assert.equal(await page.locator('.hz-line, .vn-period, .vn-cost').count(), 0);
+    assert.doesNotMatch(await page.locator('.vn-bar').innerText(), /costs at|put in/);
     assert.deepEqual(errors, []);
     await done();
   });
 
-  test('the spread hunter is a short-term row that leads to its own tab; one entry opens the liquidity studio', async () => {
+  test('the spread hunter is a short-term row that leads to its own tab; the liquidity group opens the studio', async () => {
     const { page, errors, done } = await open('desktop');
     await noGaps(page);
     await page.reload();
     await firstRow(page);
     const hunter = page.locator('.hz-col[data-horizon="short"] .hz-row[data-agent="spread-BTC"]');
     assert.match(await hunter.innerText(), /Spread Hunter/);
-    assert.equal(await hunter.locator('.pf-vs, .b-primary').count(), 0, 'no past result and no Hire on the row: both live in its tab');
-    const pool = page.locator('.hz-extra[data-only="dex"]');
-    assert.match(await pool.innerText(), /Only on the DEX/);
-    assert.match(await pool.locator('[data-entry="lp"]').innerText(), /6 liquidity strategies\s*Put in from your own wallet, not from the vault\./);
-    assert.equal(await page.locator('.tk .tk-lp-tile').count(), 0, 'the six strategies are not a pile under the list any more');
+    assert.equal(await hunter.locator('.hz-money, .b-primary').count(), 0, 'no past result, no caption and no Hire on the row: they live in its tab');
+    // Round 13: the six liquidity strategies are a group of the board (rows in the board's shape), not one entry.
+    const pool = page.locator('.hz-lp[data-only="dex"]');
+    assert.match(await pool.locator('.hz-lp-head').innerText(), /^Liquidity$/);
+    assert.equal(await pool.locator('.hz-lp-row[data-lp]').count(), 6);
+    assert.equal(await page.locator('.hz-extra[data-only="dex"]').count(), 0, 'no separate strip under the columns any more');
     await hunter.locator('.hz-act').click();
     await page.locator('.hz').waitFor({ state: 'detached', timeout: 15_000 });
     assert.doesNotMatch(await page.locator('.tdock-tabs [role=tab][aria-selected=true]').innerText(), /^Agents$/, 'another tab is open: the hunter\'s own');
     // Back to the list: the entry opens the studio, on the HSKSwap side.
     await page.locator('.tdock-tabs [role=tab]').filter({ hasText: /^Agents$/ }).click();
-    await page.locator('.hz-extra [data-entry="lp"]').click({ timeout: 30_000 });
+    await page.locator('.hz-lp [data-lp="slowBuy"] [data-act="lp"]').click({ timeout: 30_000 });
     await page.waitForSelector('.lps', { timeout: 30_000 });
     assert.deepEqual(errors, []);
     await done();
   });
 
-  test('the hire sheet says what the agent looks at and where it trades', async () => {
+  // changed on purpose: owner's copy sweep. The sheet opens on the agent's one plain line; no second line on what it reads and where it trades.
+  test('the hire sheet opens on what the agent does, in one line', async () => {
     const { page, errors, done } = await open('desktop');
     await firstRow(page);
     await page.locator('.hz-col[data-horizon="long"] .hz-act').first().click();
     await page.waitForSelector('.modal #hire-budget', { timeout: 10_000 });
-    assert.equal(await page.locator('.modal .hire-reads').innerText(), 'Decides from exchange prices · trades on HSKSwap, from your vault');
+    assert.ok((await page.locator('.modal .hire-who p').innerText()).length > 10, 'what it does');
+    assert.equal(await page.locator('.modal .hire-reads').count(), 0);
     assert.deepEqual(errors, []);
     await done();
   });
@@ -163,7 +169,11 @@ describe('My agents under the chart', () => {
       assert.equal(await page.locator('.md-agents .md-count').innerText(), '3'); assert.match(head, /\$20\s*\/ \$200/); assert.match(head, /USDT in the vault\s*\$29/);
       // Budgets left: 100 + 30 + 50 = 180 against 29 in the vault.
       const w = await page.locator('.md-warn').innerText();
-      assert.match(w, /The vault is \$151 short\./); assert.match(w, /Deposit, or lower a budget\./); assert.match(w, /Budgets left \$180 · vault holds \$29 USDT/);
+      assert.match(w, /The vault is \$151 short\./); assert.match(w, /Deposit, or lower a budget\./);
+      // changed on purpose: owner's copy sweep. The sum behind the warning is no longer a line under it; the figures it
+      // is worked out from ride on it.
+      assert.doesNotMatch(w, /Budgets left/);
+      assert.deepEqual([Number(await page.locator('.md-warn').getAttribute('data-left')), Number(await page.locator('.md-warn').getAttribute('data-has'))], [180, 29]);
       assert.equal(await page.locator('.md-row').count(), 3);
       for (const row of await page.locator('.md-row').all()) {
         const box = await row.boundingBox();

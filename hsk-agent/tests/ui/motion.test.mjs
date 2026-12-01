@@ -164,11 +164,12 @@ describe('reduced motion', () => {
     const now = await page.evaluate(() => ({
       counting: document.querySelectorAll('.ct[data-counting]').length,
       phases: [...new Set([...document.querySelectorAll('[data-m]')].map((el) => el.dataset.m))],
-      badge: [...document.querySelectorAll('.hz .pf-vs')].map((el) => getComputedStyle(el).opacity),
+      // changed on purpose: owner's copy sweep. No badges beside the amounts: the amounts themselves are read.
+      money: [...document.querySelectorAll('.hz .hz-money')].map((el) => getComputedStyle(el).opacity),
     }));
     assert.equal(now.counting, 0, 'no amount is counting');
     assert.deepEqual(now.phases, ['done'], 'every card and row is in its final state');
-    assert.ok(now.badge.length >= 1 && now.badge.every((o) => o === '1'), 'the badges are there');
+    assert.ok(now.money.length >= 1 && now.money.every((o) => o === '1'), 'the amounts are there');
     assert.ok(Math.abs(await fillOf(page.locator('.hz-row.ai .sg')) - 0.5) < 0.02, 'the gauge is at the share');
     assert.equal(await page.locator('.hz-row.ai .hz-money .ct-v').innerText(), '50% now');
     // A period change swaps the figures: still nothing counts.

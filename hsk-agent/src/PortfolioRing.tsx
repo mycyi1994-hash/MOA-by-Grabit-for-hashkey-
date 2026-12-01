@@ -4,7 +4,6 @@
 // in. The ring itself (`Ring`) and the money formatting are shared with the tab under the chart (MineDock.tsx).
 import { useId, useState, type ReactNode } from 'react';
 import { useT } from './i18n.ts';
-import type { Quote } from './market.ts';
 import type { VaultInfo } from './parts.tsx';
 import { RollNum, SlidePill } from './motion.tsx';
 import { pct } from './AgentCard.tsx';
@@ -60,19 +59,19 @@ export function Ring({ slices, active, onActive, running, children }: {
 
 /**
  * The portfolio beside the agents' rows on My agents: the ring of where the money is (by agent, or by coin), the total
- * and the result in its centre, what is spent of all the budgets, and when the prices were read. The agents themselves
+ * and the result in its centre, and what is spent of all the budgets. The agents themselves
  * are listed once, in the rows (MyAgents.tsx): pointing at a row lifts its slice here (`active`), and pointing at a
  * slice reads that agent in the centre. With nobody at work, the agent to start is the row above (one Start button). The figures are the ones the tab under the chart shows (MineDock.tsx):
  * agentRows / totalPnl / book, and the same formatting. With nothing at work it says so and shows the way in.
  */
-export function Portfolio({ rows, hired, vault, quotes, priceOf, active, onActive, demo = false }: {
-  rows: AgentRow[]; hired: Parameters<typeof coinSlices>[1]; vault: VaultInfo | null; quotes: Quote[]; priceOf: PriceOf; now: number;
+export function Portfolio({ rows, hired, vault, priceOf, active, onActive, demo = false }: {
+  rows: AgentRow[]; hired: Parameters<typeof coinSlices>[1]; vault: VaultInfo | null; priceOf: PriceOf; now: number;
   /** The agent pointed at, here or on its row. */
   active: string | null; onActive: (id: string | null) => void;
   /** No vault behind the agents: the 데모 badge and line, the count as a demo count and the ring as budgets (as the tab under the chart). */
   demo?: boolean;
 }) {
-  const { t, lang } = useT();
+  const { t } = useT();
   const [view, setView] = useState<'agent' | 'coin'>('agent');
   const [coinHit, setCoinHit] = useState<string | null>(null);
   const has = rows.length > 0;
@@ -86,8 +85,6 @@ export function Portfolio({ rows, hired, vault, quotes, priceOf, active, onActiv
   const tp = totalPnl(rows);
   const sum = rows.reduce((s, r) => ({ spent: s.spent + book(r.h).spent, budget: s.budget + r.h.budgetUsd }), { spent: 0, budget: 0 });
   const used = sum.budget > 0 ? Math.min(1, sum.spent / sum.budget) : 0;
-  const live = quotes.map((q) => (q.poolSource.state === 'live' ? q.poolSource.at : 0)).reduce((a, b) => Math.max(a, b), 0);
-  const time = live ? new Date(live).toLocaleTimeString(lang === 'ko' ? 'ko-KR' : 'en-US', { hour: '2-digit', minute: '2-digit' }) : '';
 
   // The centre: the slice pointed at, or the whole.
   const hit = on ? slices.find((s) => s.key === on) : undefined;
@@ -97,15 +94,15 @@ export function Portfolio({ rows, hired, vault, quotes, priceOf, active, onActiv
     ? <span className="pf-c-sub">{share(total > 0 ? hit.value / total : 0)}{hitRow?.pnl !== undefined && <em className={tone(hitRow.pnl)}>{signedUsd(hitRow.pnl)}</em>}</span>
     : tp ? <span className={`pf-c-sub ${tone(tp.usd)}`}><RollNum text={signedUsd(tp.usd)} />{tp.pct !== undefined && <em>{pct(tp.pct)}</em>}</span>
       : has ? <span className="pf-c-sub muted">{t.pfNoTrade}</span>
-        : total > 0 ? <span className="pf-c-sub muted">{t.pfVaultOnly}</span> : <span className="pf-c-sub muted">{t.pfEmptyCenter}</span>;
+        : total > 0 ? <span className="pf-c-sub muted">{t.pfVaultOnly}</span> : null;
 
   return (
     <section className={`pf pf-side${has ? '' : ' pf-none'}`} aria-labelledby="pf-title">
       <header className="pf-head">
         <h2 id="pf-title">{t.pfTitle}</h2>
-        {demo && <span className="fork-badge">{t.offDemoTag}</span>}
+        {demo && !has && <span className="fork-badge">{t.offDemoTag}</span>}
         {demo && has ? <span className="pf-live" data-demo><i aria-hidden />{t.d1DemoCount(rows.length)}</span>
-          : <span className={`pf-live${running ? ' on' : ''}`}><i aria-hidden />{running ? t.pfRunning(running) : t.pfNoneRunning}</span>}
+          : running > 0 && <span className="pf-live on"><i aria-hidden />{t.pfRunning(running)}</span>}
         {has && (
           <div className="depth-switch has-pill pf-switch" role="tablist" aria-label={t.pfView}>
             <SlidePill dep={view} />
@@ -141,7 +138,6 @@ export function Portfolio({ rows, hired, vault, quotes, priceOf, active, onActiv
               ))}
             </ul>
           )}
-          <p className="pf-price">{time ? t.pfPriceAt(time) : t.pfPriceWait}</p>
         </div>
       </div>
     </section>

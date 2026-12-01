@@ -7,7 +7,7 @@ import { CoinMark } from './CoinMark.tsx';
 import { madeById } from './madeStore.ts';
 import type { Cond, MadeSpec } from './spec.ts';
 import { Mark, RuleGlyph } from './Mark.tsx';
-import { MoneyHero, PeriodMarks, usePeriod } from './Perf.tsx';
+import { MoneyHero, usePeriod } from './Perf.tsx';
 import { Reveal } from './motion.tsx';
 
 /** Signed percent with a true minus sign, one decimal: the one number format used across the app. */
@@ -95,7 +95,7 @@ export function RuleIcon({ rule }: { rule: RuleId }) {
 export function AgentCard({ agent: a, size, actions }: { agent: Agent; size: 'chat'; actions?: ReactNode }) {
   const { t } = useT();
   const pill = statePill(t, a);
-  // One period for every card on screen (src/Perf.tsx): the money number and the marks follow it.
+  // One period for every card on screen (src/Perf.tsx): the money number follows it.
   const [period] = usePeriod();
 
   const head = (
@@ -110,21 +110,18 @@ export function AgentCard({ agent: a, size, actions }: { agent: Agent; size: 'ch
   );
 
   if (size === 'chat') {
-    // Compact: Moa's column is narrow, so the card says who, what, three numbers; the rules fold away.
+    // Compact: Moa's column is narrow, so the card says who and one number; the rules fold away.
     return (
       <Reveal className="acard" k={`chat-${a.id}`} dep={period}>
         {head}
-        <p className="ag-line">{a.made ? ruleLines(t, a)[0] : t.agPlain[a.rule]}</p>
         <div className="acard-perf">
           <MoneyHero a={a} period={period} size="sm" />
-          <PeriodMarks a={a} active={period} />
         </div>
         <Equity pts={a.equity} up={a.total > 0.0005} wide />
         {!a.runnable && <p className="acard-demo">{t.whyNot(a.base)}</p>}
         <details className="acard-more">
           <summary>{t.acRules}</summary>
           <ul>{t.agRules[a.rule].map((r) => <li key={r}>{r}</li>)}</ul>
-          <p className="acard-foot">{t.acFoot(`${(a.fee * 100).toFixed(1)}%`, a.days, a.interval)}</p>
         </details>
         {actions}
       </Reveal>

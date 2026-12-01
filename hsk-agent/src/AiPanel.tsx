@@ -92,14 +92,16 @@ export function DecisionBeats({ d }: { d: AiDecision }) {
   const { t, lang } = useT();
   const guards = d.held ? [] : GUARDS.filter((g) => d.guard?.[g]);
   const asked = !d.held && d.proposed !== undefined;
-  const beats: { k: string; text: ReactNode }[] = [
+  // Nothing in between (the code took the AI's share as it was): the card's big share already says it, so no beats.
+  const plain = asked && !guards.length && d.proposed === d.target;
+  const beats: { k: string; text: ReactNode }[] = plain ? [] : [
     ...(asked ? [{ k: 'ask', text: t.aiAsked(P(d.proposed!)) }] : []),
     ...guards.map((g) => ({ k: 'limit', text: guardText(t, d, g) })),
     { k: 'now', text: <>{d.held ? `${t.aiKept} · ${t.aiHeld[d.held] ?? d.held}` : t.aiNow} <b>{P(d.target)}</b></> },
   ];
   return (
     <Reveal className="aib">
-      <ol className="aib-steps" aria-label={t.aiLog}>{beats.map((b, i) => <li key={i} className={b.k} style={{ '--beat': i } as CSSProperties}>{b.text}</li>)}</ol>
+      {beats.length > 0 && <ol className="aib-steps" aria-label={t.aiLog}>{beats.map((b, i) => <li key={i} className={b.k} style={{ '--beat': i } as CSSProperties}>{b.text}</li>)}</ol>}
       <p className="aip-reason"><span>{t.aiReason}</span><Words text={reasonOf(d, lang)} after={beats.length * 300} /></p>
     </Reveal>
   );
@@ -115,9 +117,7 @@ export function AiCard({ f, onHire, onLog, open }: { f: AiFeed; onHire: (a: Agen
   const a = aiAgent(f);
   const last = [...f.decisions].reverse().find((d) => !d.held) ?? f.decisions[f.decisions.length - 1];
   const decided = f.decisions.some((d) => !d.held);
-  const p = f.paper;
   const off = f.state !== 'on';
-  const missing = missingLine(t, f.decisions[f.decisions.length - 1]);
   return (
     <Reveal as="article" k={`ai-card-${f.asset}`} className={`mc ai aip-card${off ? ' off' : ''}`} style={{ '--fam': markColor('aiPilot') } as CSSProperties}>
       <header className="mc-top">
@@ -136,19 +136,12 @@ export function AiCard({ f, onHire, onLog, open }: { f: AiFeed; onHire: (a: Agen
             <b><CountTo value={last.target * 100} from={0} format={wholePct} /></b>
             {/* The share as a bar that fills; the lighter fill behind it is what the model asked for. */}
             <Gauge value={last.target} ghost={last.held ? undefined : last.proposed} label={`${t.aiNow} ${P(last.target)}`} />
-            <span>{when(last.at, lang)}</span>
-            {last.target === 0 && <em className="aip-zero">{t.aiZeroLine}</em>}
           </div>
         ) : <p className="aip-wait">{off ? (decided && last ? t.d1AiLast(P(last.target), when(last.at, lang)) : t.d1AiRest) : t.aiWaiting}</p>}
         <TargetSteps ds={f.decisions} />
       </div>
       {decided && last && !off && <DecisionBeats key={last.hash} d={last} />}
       {f.trouble && <p className="aip-note warn">{t.aiTroubleSub(troubleKind(t, f))}</p>}
-      {missing && <p className="aip-note">{missing}</p>}
-      {scoreHead(t, f) && <p className="aip-note aip-score-line">{scoreHead(t, f)}</p>}
-      <p className="aip-paper">
-        {p ? <><b className={p.total > 0 ? 'pos' : ''}>{pct(p.total)}</b> {t.aiPaper} · {t.aiVsHold(pct(p.hold))}</> : t.aiPaperNone}
-      </p>
       <footer className="mc-foot">
         <button className={`mp-run ghost${open ? ' on' : ''}`} onClick={onLog} aria-expanded={open}>{t.aiLog}{f.count ? ` · ${f.count}` : ''}</button>
         {!off && <button className="mp-run" onClick={() => onHire(a)}>{t.acHire}</button>}
@@ -184,10 +177,11 @@ export function AiLog({ f, onClose }: { f: AiFeed; onClose: () => void }) {
         <Face rule="aiPilot" base={f.asset} size="sm" />
         <b>{t.aiLogTitle(f.asset)}</b>
         <AiBadge sm />
-        {f.model && <small>{t.aiModel(f.model)}</small>}
+        <a className="aip-log-raw" href={`/api/ai/decisions?asset=${f.asset}`} target="_blank" rel="noreferrer">{t.aiLogRaw} ↗</a>
         <button type="button" className="btn-text" onClick={onClose}>{t.aiLogClose}</button>
       </header>
-      <p className="aip-log-sub">{f.state !== 'on' ? `${stateLine(t, f)} ` : ''}{f.trouble ? `${t.aiTroubleSub(troubleKind(t, f))} ` : ''}{t.aiLogSub(f.count)}<a className="aip-log-raw" href={`/api/ai/decisions?asset=${f.asset}`} target="_blank" rel="noreferrer">{t.aiLogRaw} ↗</a></p>
+      {/* Only what changes what the reader should expect: not deciding here, or failing. */}
+      {(f.state !== 'on' || f.trouble) && <p className="aip-log-sub">{f.state !== 'on' ? stateLine(t, f) : ''}{f.state !== 'on' && f.trouble ? ' ' : ''}{f.trouble ? t.aiTroubleSub(troubleKind(t, f)) : ''}</p>}
       {/* One line on how many of the decisions shown are on chain. Nothing on a server that records none and has it off. */}
       {(onChain > 0 || (f.anchor && f.anchor.state !== 'off')) && (
         <p className="aip-chain"><b>{t.aiChainCount(onChain, ds.length)}</b>{f.anchor?.local ? ` ${t.aiChainLocal}` : ''}{f.anchor?.state === 'failing' ? ` ${t.aiChainFailing(f.anchor.reason ?? '')}` : ''}</p>
@@ -196,7 +190,6 @@ export function AiLog({ f, onClose }: { f: AiFeed; onClose: () => void }) {
         <div className="aip-log-paper">
           <span><small>{t.aiPaper}</small><b className={sign(p.total)}>{pct(p.total)}</b></span>
           <span><small>{t.aiHold}</small><b className={sign(p.hold)}>{pct(p.hold)}</b></span>
-          <p>{t.aiPaperNote(t.aiDays(Math.floor(p.days)))}</p>
         </div>
       )}
       {(f.scoreNext || f.score) && (
@@ -213,7 +206,6 @@ export function AiLog({ f, onClose }: { f: AiFeed; onClose: () => void }) {
               </tbody>
             </table>
           )}
-          <p>{t.r9aScoreNote(f.score?.noPrice ?? 0)}</p>
         </div>
       )}
       {!ds.length && <p className="muted">{t.aiLogEmpty}</p>}

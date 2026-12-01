@@ -12,8 +12,7 @@
 // exchange limits (read here from /api/cex/status); and the mode is fixed to what the server can run: on its own.
 // Where this server runs no auto agents, or the wallet's exchange trading is off, the sheet says so and hires nothing.
 import { useEffect, useMemo, useState } from 'react';
-import { BAND, isWeightRule, needsLabConfirm, periodResult, rescoreAt, ruleReads, sourceReads, unproven, type Agent } from './agents.ts';
-import { pct } from './AgentCard.tsx';
+import { isWeightRule, needsLabConfirm, unproven, type Agent } from './agents.ts';
 import { describe, scheduleOf, type Plan } from './intent.ts';
 import { useT } from './i18n.ts';
 import { limitsText, vaultWhy, type VaultInfo } from './parts.tsx';
@@ -32,7 +31,7 @@ import { setLimits, setSession, setStopLoss, type SendResult } from './account.t
 import { WaitDots } from './motion.tsx';
 import { BUDGET_STEPS, fillPlan, inOutPer, mayDouble, PER_STEPS, startAmounts, suggestedDay, walletSteps } from './hireSteps.ts';
 import { readCexStatus, type CexStatus } from './cexStart.tsx';
-import { amountProblem, MAX_AMOUNT, wonText, type AmountProblem } from './amountInput.ts';
+import { amountProblem, MAX_AMOUNT, type AmountProblem } from './amountInput.ts';
 import { loadRunnerStatus } from './RunnerPanel.tsx';
 
 const AMOUNT = /^\d+(\.\d{1,6})?$/;
@@ -214,24 +213,7 @@ export default function HireSheet({ target, vault, onClose, onConfirm, onReloadV
   const dayCap = real && !onCex && vault?.maxDailyUsdt !== undefined ? Number(vault.maxDailyUsdt) : undefined;
   const overDay = dayCap !== undefined && Number.isFinite(dayCap) && !typedBad && (weighted ? budget : per) > dayCap;
   const valid = !typedBad && per > 0 && (weighted || budget >= per) && (onCex ? cexOk : !auto || (real && dayOk && stopOk && !autoOff)) && !feeLoading && (!lab || labOk);
-  // The agent's past results rescored at the budget chosen (price impact grows with size on a thin pool).
-  const [atSize, setAtSize] = useState<{ usd: number; edge: number; days: number } | null>(null);
-  useEffect(() => {
-    if (onCex || target.kind !== 'agent' || target.agent.kind !== 'position' || target.agent.ai) return;   // the rescoring is the pool's price impact
-    let alive = true;
-    const usd = budget;
-    const id = setTimeout(() => { void rescoreAt(target.agent, usd).then((x) => {
-      if (!alive || !x) return;
-      // Over the same year the lists show (the cards' default period), and said so; the whole record only if there is no year.
-      const y = periodResult(x, 365);
-      setAtSize(y ? { usd, edge: y.total - y.hold, days: 365 } : { usd, edge: x.total - x.hold, days: 1095 });
-    }, () => undefined); }, 300);
-    return () => { alive = false; clearTimeout(id); };
-  }, [budget, target]); // eslint-disable-line react-hooks/exhaustive-deps
   const base = target.kind === 'agent' ? target.agent.base : target.kind === 'edit' && target.hired.source.type === 'market' ? target.hired.source.base : undefined;
-  const doubles = mayDouble(rule);
-  // What it looks at to decide (agents.ts); where it trades is the same for every agent: HSKSwap, from the vault.
-  const reads = target.kind === 'agent' ? ruleReads(target.agent.rule) : target.kind === 'edit' ? sourceReads(target.hired.source) : sourceReads({ type: 'custom' });
   // How many buys the budget covers at this size: the plain version of "per buy" and "budget" (an agent that spends
   // its budget once). An in/out agent instead fills its budget in slices while its signal is on, sells it all when it
   // turns off and fills again the next time (runner.ts decide); a slice is never above the vault's per-trade limit.
@@ -321,7 +303,6 @@ export default function HireSheet({ target, vault, onClose, onConfirm, onReloadV
             {fee > 0 && !onCex && real && (!feeVault || feeLoading) && <p className={`hire-maker-st${!feeVault ? ' warn' : ''}`}>{!feeVault ? t.shFeeOld : t.shFeeChecking}</p>}
           </section>
         )}
-        {reads && <p className="hire-reads"><Icon name="info" size={14} /><span>{t.hsReads[reads]} · {onCex ? t.hsOnCex : t.hsTradesOn}</span></p>}
         {onCex && (
           <section className="hire-cex" role="note" data-ready={cexOk}>
             <b><span className="cex-tag">{t.cexTag}</span>{t.hsCexBeta}</b>
@@ -340,23 +321,18 @@ export default function HireSheet({ target, vault, onClose, onConfirm, onReloadV
             {perBad && <small className="hire-bad" role="alert">{perBad === 'max' ? t.hsMaxAmount(MAX_AMOUNT.toLocaleString('en-US')) : t.hsMinAmount}</small>}
           </label>}
           <label className="field" htmlFor="hire-budget">
-            <span>{t.hsBudget}{lang === 'ko' && !budgetBad && <small className="hire-won" data-tip={t.hsWonTip} title={t.hsWonTip}>{t.hsWon(wonText(budget))}</small>}</span>
+            <span>{t.hsBudget}</span>
             <Stepper id="hire-budget" label={t.hsBudget} value={budget} options={BUDGET} onChange={setBudget} onProblem={setBudgetBad} />
             {budgetBad && <small className="hire-bad" role="alert">{budgetBad === 'max' ? t.hsMaxAmount(MAX_AMOUNT.toLocaleString('en-US')) : t.hsMinAmount}</small>}
             {overBalance && <small className="hire-over">{t.hsOverBalance(money(vaultUsdt!))}</small>}
             {overDay && <small className="hire-over">{t.hsOverDay(money(dayCap!))}</small>}
           </label>
         </div>
-        {atSize && atSize.usd === budget && !budgetBad && <p className="hire-sub">{t.hsAtSize(t.pfName[atSize.days] ?? '', `$${money(budget)}`, t.vsHold(pct(atSize.edge)))}</p>}
-        {weighted ? (isAiRule ? null : <p className="hire-times">{rule === 'basket' ? t.hrBasket : rule && isWeightRule(rule) ? t.hrWeight(Math.round(BAND[rule] * 100)) : t.hsWeight}</p>) : budget < per ? <p className="hire-sub warn">{t.hsBudgetLow}</p> : fills ? (
-          <>
-            <p className="hire-times">{t.hrFill(money(fill.slice), money(budget), fill.parts)}</p>
-            <p className="hire-sub">{t.hrFillOff}</p>
-          </>
-        ) : <p className="hire-times">{t.hsTimes(times)}</p>}
+        {weighted ? null : budget < per ? <p className="hire-sub warn">{t.hsBudgetLow}</p> : fills
+          ? <p className="hire-times">{t.hrFill(money(fill.slice), money(budget), fill.parts)}</p>
+          : <p className="hire-times">{t.hsTimes(times)}</p>}
         {!weighted && !auto && per > maxTrade && <p className="hire-sub warn">{t.hsOverLimit(money(maxTrade))}</p>}
         {fills && auto && !onCex && real && dayOn && dayOk && Number(day) >= per && Number(day) < budget && <p className="hire-sub">{t.hrDaySlow(money(Number(day)))}</p>}
-        {doubles && <p className="hire-sub">{t.hsDouble(money(Math.min(per * 2, maxTrade)))}</p>}
         {editing && <p className="hire-sub">{inOut ? t.hrHeld(money(budgetUsed(target.hired))) : t.hsSpent(money(book(target.hired).spent))}</p>}
 
         {!onCex && <div className="field">

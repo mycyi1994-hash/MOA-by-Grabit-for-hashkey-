@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react';
 import { useT } from './i18n.ts';
 import type { Asset } from './intent.ts';
-import type { Quote } from './market.ts';
 import { Icon } from './Icons.tsx';
 import { poolDetail, poolState, POOLS } from './dex.ts';
 import { poolDepth } from './depth.ts';
@@ -12,10 +11,9 @@ import { FACTORIES, EXPLORER } from './vaultRead.ts';
 const usd = (v: number) => `$${Math.round(v).toLocaleString('en-US')}`;
 interface PoolRow { asset: Asset; usdt?: number; onePct?: number; failed?: boolean }
 
-export default function Trust({ quotes }: { quotes: Quote[] }) {
+export default function Trust() {
   const { t } = useT();
   const [pools, setPools] = useState<PoolRow[]>((['HSK', 'ETH', 'BTC'] as Asset[]).map((asset) => ({ asset })));
-  const [at, setAt] = useState<number | null>(null);
   useEffect(() => {
     let alive = true;
     void Promise.all((['HSK', 'ETH', 'BTC'] as Asset[]).map(async (asset): Promise<PoolRow> => {
@@ -23,10 +21,9 @@ export default function Trust({ quotes }: { quotes: Quote[] }) {
         const [d, s] = await Promise.all([poolDetail(asset, 0), poolState(asset)]);
         return { asset, usdt: d.reserveUsdt, onePct: poolDepth(s).bands.find((b) => b.pct === 1)?.usdt };
       } catch { return { asset, failed: true }; }
-    })).then((rows) => { if (alive) { setPools(rows); setAt(Date.now()); } });
+    })).then((rows) => { if (alive) setPools(rows); });
     return () => { alive = false; };
   }, []);
-  const gaps = quotes.filter((q) => q.gap !== undefined);
   // The factory's platform fee: shown only when it is not 0 (it is 0 unless the factory's guardian sets one).
   const [platformBps, setPlatformBps] = useState(0);
   useEffect(() => { fetch('/api/terms').then((r) => r.json()).then((j: { platformFeeBps?: number }) => setPlatformBps(Number(j.platformFeeBps) || 0), () => undefined); }, []);
@@ -61,9 +58,7 @@ export default function Trust({ quotes }: { quotes: Quote[] }) {
               <span><span className="tr-k">{t.trPool1pct}: </span>{p.failed ? '—' : p.onePct === undefined ? <i className="skel" style={{ width: 60 }} /> : t.trOver(usd(p.onePct))}</span>
             </div>
           ))}
-          <p className="tr-note">{at ? t.trPoolNote(new Date(at).toLocaleTimeString(document.documentElement.lang === 'en' ? 'en-US' : 'ko-KR', { hour: '2-digit', minute: '2-digit' })) : t.trPoolWait}</p>
         </div>
-        {gaps.length > 0 && <p className="tr-gap">{t.trGap(gaps.map((q) => `${q.asset} ${q.gap! >= 0 ? '+' : '−'}${Math.abs(q.gap! * 100).toFixed(2)}%`).join(' · '))}</p>}
       </section>
 
       <p className="muted small">{t.trNotAdvice}</p>

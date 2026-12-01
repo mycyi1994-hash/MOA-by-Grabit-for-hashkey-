@@ -8,12 +8,11 @@ import { Icon } from './Icons.tsx';
 import { CopyButton, StateBox } from './ui.tsx';
 import RunnerPanel from './RunnerPanel.tsx';
 import VaultProbe from './VaultProbe.tsx';
-import ReadStamp from './ReadStamp.tsx';
 import { useHired } from './store.ts';
 import { agentName } from './AgentCard.tsx';
 import { knownRule, readNote, shortHash, type ReadNote } from './vaultNote.ts';
 import type { Strings } from './i18n.ts';
-import { asVault, EXPLORER, listVaults, readVault, vaultHistory, vaultLink, type VaultEvent, type VaultListing, type VaultSnapshot } from './vaultRead.ts';
+import { asVault, EXPLORER, listVaults, readVault, vaultHistory, type VaultEvent, type VaultListing, type VaultSnapshot } from './vaultRead.ts';
 
 const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 const usd = (v: number) => `$${v.toLocaleString('en-US', { minimumFractionDigits: v >= 1000 ? 0 : 2, maximumFractionDigits: 2 })}`;
@@ -38,14 +37,13 @@ function AllVaults({ bad }: { bad: boolean }) {
   return (
     <div className="page vv-page">
       <header className="page-head"><h1>{t.vvTitle}</h1></header>
-      <p className="page-sub">{t.vvSub}</p>
       {bad && <p className="vv-warn">{t.vvBad}</p>}
       <form className="vv-find" onSubmit={(e) => { e.preventDefault(); const a = asVault(text); if (a) go(a); }}>
         <input value={text} onChange={(e) => setText(e.target.value)} placeholder="0x…" aria-label={t.vvFind} spellCheck={false} />
         <button className="btn-primary" disabled={!asVault(text)}>{t.vvOpen}</button>
       </form>
       <section className="vv-card">
-        <header className="vv-head"><b>{t.vvAll}</b><small>{t.vvAllSub}</small></header>
+        <header className="vv-head"><b>{t.vvAll}</b></header>
         {failed && <StateBox compact title={t.vvFailed} />}
         {!list && !failed && <div className="vv-skel skel-block" />}
         {list && (
@@ -89,7 +87,6 @@ function OneVault({ address, quotes }: { address: `0x${string}`; quotes: Quote[]
   const valueOf = (h: VaultSnapshot['holdings'][number]) => h.valueUsdt ?? (quotes.find((q) => q.asset === h.asset)?.pool ?? 0) * h.qty;
   const total = snap ? snap.usdt + snap.holdings.reduce((s, h) => s + valueOf(h), 0) : 0;
   const limits = snap && (snap.maxTradeUsdt !== undefined || snap.maxDailyUsdt !== undefined);
-  const trades = events?.filter((e) => e.k === 'trade') ?? [];
 
   return (
     <div className="page vv-page">
@@ -97,7 +94,6 @@ function OneVault({ address, quotes }: { address: `0x${string}`; quotes: Quote[]
         <h1>{t.vvTitle}</h1>
         <button className="btn" onClick={() => { setSnap(null); setEvents(null); setN((x) => x + 1); }}><Icon name="undo" size={14} />{t.vvRefresh}</button>
       </header>
-      <p className="page-sub">{t.vvReadOnly}</p>
 
       <section className="vv-card vv-top">
         <div className="vv-id">
@@ -123,12 +119,10 @@ function OneVault({ address, quotes }: { address: `0x${string}`; quotes: Quote[]
           ))}
           {snap && !snap.holdings.length && <div><dt>{t.vvCoins}</dt><dd className="muted-dd">{t.vvNoCoins}</dd></div>}
         </dl>
-        {/* every number in this card and the next came from one request: this block, this long ago */}
-        {snap && <div className="vv-stamp"><ReadStamp block={snap.block} at={snap.at} /></div>}
       </section>
 
       <section className="vv-card">
-        <header className="vv-head"><b>{t.vvSafety}</b><small>{t.vvSafetySub}</small></header>
+        <header className="vv-head"><b>{t.vvSafety}</b></header>
         {!snap ? <div className="vv-skel skel-block" /> : (
           <ul className="vv-rules">
             <li className={limits ? 'ok' : 'warn'}>
@@ -154,7 +148,7 @@ function OneVault({ address, quotes }: { address: `0x${string}`; quotes: Quote[]
       {snap && <RunnerPanel hired={hired} owner={snap.owner} />}
 
       <section className="vv-card">
-        <header className="vv-head"><b>{t.vvHistory}</b><small>{events ? t.vvHistorySub(events.length, trades.length) : ''}</small></header>
+        <header className="vv-head"><b>{t.vvHistory}</b></header>
         {failed === 'history' && <StateBox compact title={t.vvFailed} />}
         {!events && failed !== 'history' && <div className="vv-skel skel-block" />}
         {events && !events.length && <p className="vv-empty">{t.vvNone}</p>}
@@ -164,7 +158,6 @@ function OneVault({ address, quotes }: { address: `0x${string}`; quotes: Quote[]
           </ol>
         )}
       </section>
-      <p className="muted small">{t.vvFoot} <a href={vaultLink(address)}>{vaultLink(address)}</a></p>
     </div>
   );
 }

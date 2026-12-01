@@ -1,6 +1,6 @@
 // The agent market's one card, used for every agent on that page (Moa's agents, the default up front, the exchange
-// side): the mark, the name, one plain line; the agent's money for the period with just holding under it
-// (MoneyHero, the same figure the list under the chart shows); a small curve over holding; "Details" and "Hire".
+// side): the mark, the name; the agent's money for the period in one sentence (MoneyHero, the same figure the list
+// under the chart shows); a small curve over holding; "Details" and "Hire".
 // On the exchange side the same card wears the venue's chip and its action is "Start".
 // Colour: green only when the money shown is above what was put in. Nothing on a card is red.
 import type { CSSProperties, ReactNode } from 'react';
@@ -8,7 +8,7 @@ import { MorphPaths, Reveal } from './motion.tsx';
 import { useT } from './i18n.ts';
 import { useCexOn } from './cexTrade.ts';
 import { needsLabConfirm, type Agent } from './agents.ts';
-import { agentName, ruleLines, Face } from './AgentCard.tsx';
+import { agentName, Face } from './AgentCard.tsx';
 import { markColor } from './Mark.tsx';
 import { MoneyHero, periodResult, type PeriodDays } from './Perf.tsx';
 import { vsHold } from './vsHold.ts';
@@ -89,7 +89,6 @@ export function MarketCard({ a, period, feat, tag, cex, starred, onStar, onOpen,
           <Face rule={a.rule} base={a.base} size={feat ? 'xl' : 'lg'} />
           <span className="mc-name">
             <b>{agentName(t, a)}{a.live && a.kind === 'position' && <i className="mc-live" role="img" aria-label={t.frHolding} data-tip={t.frHolding} />}</b>
-            <small>{a.made ? ruleLines(t, a)[0] : t.agPlain[a.rule]}</small>
           </span>
         </button>
         <Star on={starred} onClick={onStar} />
@@ -115,8 +114,8 @@ export function VenueChip() {
 
 /**
  * One of the two strategies that exist only with an exchange account (two-sided arbitrage, collecting funding), in
- * the card's shape: its mark, name and one plain line. It shows no money: its numbers are worked out in the Trade
- * screen's Arbitrage tab, which "See the numbers" opens. "Start" opens the exchange start flow.
+ * the card's shape: its mark, name and one plain line (it has no number of its own to show). Its numbers are worked
+ * out in the Trade screen's Arbitrage tab, which "See the numbers" opens. "Start" opens the exchange start flow.
  */
 export function CexOnlyCard({ kind, asset, onNumbers, onStart }: { kind: 'arb2' | 'carry'; asset: string; onNumbers: () => void; onStart: () => void }) {
   const { t } = useT();
@@ -124,14 +123,13 @@ export function CexOnlyCard({ kind, asset, onNumbers, onStart }: { kind: 'arb2' 
   const rule = kind === 'arb2' ? 'spread' : 'smart';
   return (
     <Reveal as="article" k={`only-${kind}-${asset}`} className="mc only" data-only={kind} data-venue="cex" style={{ '--fam': markColor(rule) } as CSSProperties}>
-      <div className="mc-tags"><span className="mc-tag plain">{t.amCexOnlyChip}</span><VenueChip /></div>
+      <div className="mc-tags"><VenueChip /></div>
       <header className="mc-top">
         <div className="mc-title">
           <Face rule={rule} base={asset} size="lg" />
           <span className="mc-name"><b>{kind === 'arb2' ? t.amArb2(asset) : t.amCarry(asset)}</b><small>{kind === 'arb2' ? t.amArb2Line : t.amCarryLine}</small></span>
         </div>
       </header>
-      <p className="mc-only-note">{t.amCexOnlyNote}</p>
       <footer className="mc-foot">
         <button className="mp-run ghost" onClick={onNumbers}>{t.amCexNumbers}</button>
         <button className={`mp-run${cexOn ? '' : ' ghost'}`} data-act="start" onClick={onStart}>{cexOn ? t.amCexStart : t.d1Preview}</button>

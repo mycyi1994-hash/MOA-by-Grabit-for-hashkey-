@@ -1,4 +1,4 @@
-// The v2 cards, lists and detail view (src/Perf.tsx): the agent's own money as the hero with just holding under it,
+// The v2 cards, lists and detail view (src/Perf.tsx): the agent's own money as the hero, in one sentence,
 // one page-level period, the market grouped by tier with no ranks, and a detail view whose extra numbers stay closed
 // under "More".
 import { after, describe, test } from 'node:test';
@@ -8,14 +8,16 @@ import { close, go, open, settled } from './helpers.mjs';
 after(close);
 
 describe('cards and lists', () => {
-  test('a market card leads with money and holding under it, and the period switch drives every card', async () => {
+  test('a market card leads with money in one sentence, and the period switch drives every card', async () => {
     const { page, errors, done } = await open('desktop');
     await go(page, 'agents');
     const card = page.locator('.mp-grid .mc:not(.mp-skel)').first();
     await card.waitFor({ timeout: 90_000 });
     await settled(page);   // the amount has finished counting up
     assert.match(await card.locator('.pf-hero > b').innerText(), /^\$[\d,]+/, 'the hero is money');
-    assert.match(await card.locator('.pf-hold').innerText(), /^Just holding \$[\d,]+/);
+    // changed on purpose: owner's copy sweep. "$1,000 put in 1 yr ago is now" over the amount, and no holding line under it.
+    assert.match(await card.locator('.pf-hero small').innerText(), /^\$1,000 put in 1 yr ago is now$/);
+    assert.equal(await card.locator('.pf-hold, .pf-vs').count(), 0, 'no holding line or badge on a card');
     // The three marks against holding are in the detail view now; a card carries the money, the curve and two actions.
     assert.equal(await card.locator('.pf-mark').count(), 0);
     assert.equal(await card.locator('.mc-chart svg').count(), 1, 'a small curve');
@@ -30,7 +32,7 @@ describe('cards and lists', () => {
     await done();
   });
 
-  test('the marketplace lists agents in tier order with the tier on each card, says holding on every card, and shows no ranks', async () => {
+  test('the marketplace lists agents in tier order with the tier on each card, one amount on every card, and shows no ranks', async () => {
     const { page, errors, done } = await open('desktop');
     await go(page, 'agents');
     await page.locator('.mp-grid .mc:not(.mp-skel)').first().waitFor({ timeout: 90_000 });
@@ -48,7 +50,8 @@ describe('cards and lists', () => {
     const cards = page.locator('.mc[data-agent]');
     const n = await cards.count();
     assert.ok(n >= 3);
-    for (let i = 0; i < n; i++) assert.equal(await cards.nth(i).locator('.pf-hold').count(), 1, 'just holding under each card\'s money');
+    // changed on purpose: owner's copy sweep. Each card has its one amount and nothing about holding under it.
+    for (let i = 0; i < n; i++) assert.deepEqual([await cards.nth(i).locator('.pf-hero > b').count(), await cards.nth(i).locator('.pf-hold').count()], [1, 0], 'one amount on each card, no holding line');
     assert.equal(await page.locator('.tp-n, .lg-n, .rank-n').count(), 0, 'no rank numbers');
     assert.doesNotMatch(await page.locator('.mp-head h1').innerText(), /top/i, 'the title does not claim "top"');
     assert.deepEqual(errors, []);

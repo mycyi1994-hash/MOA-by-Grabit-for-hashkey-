@@ -23,7 +23,7 @@ import { eventLine, hiredName, money, qtyText, statusText } from './hiredText.ts
 import { isRunning } from './AgentLive.tsx';
 import { vaultWhy } from './parts.tsx';
 import type { Agent } from './agents.ts';
-import { agentName, Face, ruleLines } from './AgentCard.tsx';
+import { agentName, Face } from './AgentCard.tsx';
 import { readLevel, recommend } from './recommend.ts';
 import { agentRows } from './portfolio.ts';
 import { Portfolio, signedUsd, tone } from './PortfolioRing.tsx';
@@ -159,7 +159,6 @@ export default function MyAgents({ hired, quotes, vault, execs, now, agents, age
                 <span className="slot-face"><Face rule={ready.rule} base={ready.base} /></span>
                 <span className="slot-main">
                   <span className="slot-name"><b>{agentName(t, ready)}</b><span className="ready-tag"><i aria-hidden />{t.slotReadyTag}</span></span>
-                  <span className="slot-rules">{ready.made ? ruleLines(t, ready)[0] : t.agPlain[ready.rule]}</span>
                 </span>
                 <span className="slot-go">
                   <button className="btn btn-primary" onClick={() => onStart(ready)}><Icon name="play" size={16} />{t.slotStart}</button>
@@ -189,7 +188,7 @@ export default function MyAgents({ hired, quotes, vault, execs, now, agents, age
         </li>
       </ol>
 
-      <Portfolio rows={rows} hired={hired} vault={vault} quotes={quotes} priceOf={priceOf} now={now} active={active} onActive={setActive} demo={demo} />
+      <Portfolio rows={rows} hired={hired} vault={vault} priceOf={priceOf} now={now} active={active} onActive={setActive} demo={demo} />
       </div>
 
       {/* The agents this wallet made and shared, with their real hires and the fees the vaults paid it. */}
@@ -197,7 +196,6 @@ export default function MyAgents({ hired, quotes, vault, execs, now, agents, age
 
       {(signedIn || hired.some((h) => h.mode === 'auto')) && <RunnerPanel hired={hired} />}
       <VaultCard vault={vault} onReload={onReloadVault} />
-      <p className="muted small"><a href="?trust">{t.navTrust}</a></p>
 
       {execs.length > 0 && (
         <section>

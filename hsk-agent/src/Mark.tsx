@@ -315,9 +315,17 @@ export function RuleGlyph({ rule, size = 18 }: { rule: RuleId; size?: number }) 
 
 /** The full mark: family tile, rule symbol, coin badge. Sized by its container (width/height 100%). */
 export function Mark({ rule, base, letter }: { rule: RuleId; base?: string; letter?: boolean }) {
+  return <MarkTile tone={TONE[FAMILY[rule] ?? 'made']} base={base} letter={letter} glyph={(ink, cut) => glyph(rule, ink, cut)} />;
+}
+
+/**
+ * The tile every mark is drawn on: a gradient in `tone` (light, mid, deep), the symbol `glyph` draws in white (`cut`
+ * is the deep stop, for details cut into it), and the coin badge in the corner when the coin is known. Mark uses it
+ * for agents; the liquidity strategies (LpCards.tsx) draw their own symbol on it.
+ */
+export function MarkTile({ tone, base, letter, glyph: draw }: { tone: readonly [string, string, string]; base?: string; letter?: boolean; glyph: (ink: string, cut: string) => ReactNode }) {
   const id = useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const fam = FAMILY[rule] ?? 'made';
-  const [c0, c1, c2] = TONE[fam];
+  const [c0, c1, c2] = tone;
   const coin = base ? COIN[base] ?? ['#c4c7cc', '#7b8088', base.slice(0, 1)] : null;
   return (
     <svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden className="mark-svg">
@@ -333,7 +341,7 @@ export function Mark({ rule, base, letter }: { rule: RuleId; base?: string; lett
       <rect width="64" height="64" rx="18" fill={`url(#${id}t)`} />
       <rect width="64" height="64" rx="18" fill={`url(#${id}g)`} />
       <rect x=".75" y=".75" width="62.5" height="62.5" rx="17.3" fill="none" stroke="#fff" strokeOpacity=".22" strokeWidth="1.5" />
-      <g style={{ filter: `drop-shadow(0 1.5px 1.5px ${c2}66)` }}>{glyph(rule, '#fff', c2)}</g>
+      <g style={{ filter: `drop-shadow(0 1.5px 1.5px ${c2}66)` }}>{draw('#fff', c2)}</g>
       {coin && <g>
         <circle cx="52" cy="52" r="11" fill="#fff" />
         <circle cx="52" cy="52" r="8.6" fill={`url(#${id}c)`} />

@@ -24,6 +24,7 @@ import MyAgents from './MyAgents.tsx';
 import MyAgentsBar from './MyAgentsBar.tsx';
 import MineDock from './MineDock.tsx';
 import type { LpPlan } from './lp.ts';
+import { presetPlan, type LpStrategy } from './lpStrategies.ts';
 import MoaFeed, { type MoaAsk, type MoaContext, type MoaInject } from './MoaFeed.tsx';
 import HireSheet, { type HireTarget } from './HireSheet.tsx';
 import { RemoveProvider } from './RemoveAgent.tsx';
@@ -183,15 +184,15 @@ function TabBar({ view, go, count, asks, onMoa, onMore }: { view: View; go: (v: 
 /** The phone's "More" sheet: the sidebar's other doors. */
 function MoreSheet({ vault, onGo, onVault, onClose }: { vault: VaultInfo | null; onGo: (v: View) => void; onVault: () => void; onClose: () => void }) {
   const { t, lang, setLang } = useT();
-  const row = (icon: IconName, label: string, act: () => void, sub?: string) => (
-    <li><button type="button" className="more-row" onClick={() => { onClose(); act(); }}><span className="more-ic" aria-hidden><Icon name={icon} size={18} /></span><span className="more-text"><b>{label}</b>{sub && <small>{sub}</small>}</span><Icon name="chevron" size={16} /></button></li>
+  const row = (icon: IconName, label: string, act: () => void) => (
+    <li><button type="button" className="more-row" onClick={() => { onClose(); act(); }}><span className="more-ic" aria-hidden><Icon name={icon} size={18} /></span><span className="more-text"><b>{label}</b></span><Icon name="chevron" size={16} /></button></li>
   );
   return (
     <Modal title={t.moreTitle} onClose={onClose} actions={<button className="btn-text" onClick={onClose}>{t.close}</button>}>
       <ul className="more-list">
         {row('plus', t.navBuild, () => onGo('build'))}
         {row('info', t.navTrust, () => onGo('trust'))}
-        {row('shield', vault?.configured ? t.moreVaultMine : t.moreVault, onVault, vault?.configured ? undefined : t.promiseVault)}
+        {row('shield', vault?.configured ? t.moreVaultMine : t.moreVault, onVault)}
       </ul>
       <div className="more-lang" role="group" aria-label={t.moreLang}>
         <span><Icon name="globe" size={16} />{t.moreLang}</span>
@@ -352,6 +353,8 @@ function Shell() {
   const attention = () => { if (window.matchMedia(NARROW).matches) setMoaOpen(true); };
   /** Opening the liquidity studio also starts Moa's walk-through; closing it ends the plan. */
   const openLp = (p: LpPlan | null) => { setLp((had) => { if (p && !had) setTimeout(() => tell({ kind: 'lp' }), 0); return p; }); };
+  /** A liquidity strategy's "Start" in the agent market: the Trade screen, HSKSwap side, that coin, the studio open with it picked. */
+  const openLpFrom = (asset: Asset, s: LpStrategy) => { openLp(presetPlan(asset, s)); go('trade'); };
 
   // Agent scores for the market, Moa's picks and the runner. Refreshed every 10 minutes so live signals move.
   const [agentsTry, setAgentsTry] = useState(0);
@@ -714,11 +717,11 @@ function Shell() {
         {/* While an agent the market opened is on the trade screen, the market stays mounted out of sight, as it was left. */}
         {(view === 'agents' || back) && <div className="screen-keep" hidden={view !== 'agents'}>
           <Agents agents={agents} failed={agentsFailed && !agents} onRetry={() => setAgentsTry((n) => n + 1)} onHire={(a) => setSheet({ kind: 'agent', agent: a })} onOpen={openBacktest} onRecommend={() => tell({ kind: 'recommend' })} onBuild={() => openBuilder({})}
-            {...marketStart} onArbitrage={() => go('trade')} />
+            {...marketStart} onArbitrage={() => go('trade')} onLp={openLpFrom} />
         </div>}
         {view === 'build' && <Builder draft={build} onOpen={openBacktest} onHire={(a) => setSheet({ kind: 'agent', agent: a })} />}
         {view === 'vault' && <VaultView address={new URLSearchParams(window.location.search).get('vault')} quotes={quotes} />}
-        {view === 'trust' && <Trust quotes={quotes} />}
+        {view === 'trust' && <Trust />}
         {view === 'mine' && (
           <MyAgents hired={hired} quotes={quotes} vault={vault} execs={execs} now={now} agents={agents} agentsFailed={agentsFailed}
             onStart={(a) => setSheet({ kind: 'agent', agent: a })} onMarket={() => go('agents')} onBuild={() => openBuilder({})}

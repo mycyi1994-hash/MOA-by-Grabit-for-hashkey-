@@ -106,8 +106,9 @@ describe('My agents under the chart: a portfolio in three zones', () => {
     const ring = await box(page, '.md-ring .pf-ring');
     assert.ok(Math.abs(ring.width - ring.height) <= 1 && ring.width >= 130 && ring.width <= 200);
     assert.ok(inside(await box(page, '.md-ring .pf-center > b'), ring));
-    // A short list on a tall panel says what each agent does, and the ring has its key.
-    assert.equal(await page.locator('.md-row .md-rule:visible').count(), 4);
+    // changed on purpose: owner's copy sweep. A row is the agent's name, state and numbers: no rule line under it.
+    // The ring has its key.
+    assert.equal(await page.locator('.md-row .md-rule').count(), 0);
     assert.equal(await page.locator('.md-legend li:visible').count(), 4);
     assert.ok(await noOverflow(page));
     assert.deepEqual(errors, []);
@@ -178,7 +179,11 @@ describe('My agents under the chart: a portfolio in three zones', () => {
     const [warn, ring] = await Promise.all([box(page, '.md-sum .md-warn'), box(page, '.md-ring')]);
     assert.ok(warn.y < ring.y, 'the warning comes before the ring');
     const w = await page.locator('.md-warn').innerText();
-    assert.match(w, /The vault is \$27 short\./); assert.match(w, /Deposit, or lower a budget\./); assert.match(w, /Budgets left \$52\.67 · vault holds \$25\.67 USDT/);
+    assert.match(w, /The vault is \$27 short\./); assert.match(w, /Deposit, or lower a budget\./);
+    // changed on purpose: owner's copy sweep. The sum behind the warning rides on it as data, not as a line under it.
+    assert.doesNotMatch(w, /Budgets left/);
+    assert.ok(Math.abs(Number(await page.locator('.md-warn').getAttribute('data-left')) - 52.67) < 0.01);
+    assert.ok(Math.abs(Number(await page.locator('.md-warn').getAttribute('data-has')) - 25.67) < 0.01);
     assert.equal(await page.locator('.md-sum').evaluate((el) => el.scrollHeight <= el.clientHeight + 1), true, 'the portfolio still fits its zone');
     assert.deepEqual(errors, []);
     await done();
@@ -267,8 +272,8 @@ describe('My agents under the chart: what happened', () => {
     test(`${lang}: a real buy with its amount and its link, each look of the runner, nothing for an agent with no event, and when the runner looks next`, async () => {
       const { page, errors, done } = await openTab({ view: 'wide', lang, hired: FOUR });
       const W = lang === 'en'
-        ? { bought: /Bought \$3\.33/, tx: 'See the trade ↗', keeps: /Keeps 0% in the coin/, reason: AI_REASON, on: /Signal on · nothing to do/, off: /Signal off · nothing to do/, quiet: /Nothing done yet/, run: /Auto runner\s*Running\s*next in 3 min/ }
-        : { bought: /\$3\.33 삼/, tx: '거래 보기 ↗', keeps: /비중 0% 유지/, reason: '가격이 50일 평균 아래라서 쉬어요.', on: /신호 켜짐 · 할 일 없음/, off: /신호 꺼짐 · 할 일 없음/, quiet: /아직 한 일이 없어요/, run: /자동 실행\s*작동 중\s*다음 확인 3분 뒤/ };
+        ? { bought: /Bought \$3\.33/, tx: 'See the trade ↗', keeps: /Keeps 0% in the coin/, reason: AI_REASON, on: /Signal on · nothing to do/, off: /Signal off · nothing to do/, run: /Auto runner\s*Running\s*next in 3 min/ }
+        : { bought: /\$3\.33 삼/, tx: '거래 보기 ↗', keeps: /비중 0% 유지/, reason: '가격이 50일 평균 아래라서 쉬어요.', on: /신호 켜짐 · 할 일 없음/, off: /신호 꺼짐 · 할 일 없음/, run: /자동 실행\s*작동 중\s*다음 확인 3분 뒤/ };
       await page.locator('.md-ev[data-from="runner"]').first().waitFor({ timeout: 30_000 });
       // The fill from the agent's own record: the amount, the coins, when, and the transaction.
       const buy = page.locator('.md-ev[data-agent="h-basket"][data-from="log"]');
@@ -287,10 +292,10 @@ describe('My agents under the chart: what happened', () => {
       const order = await page.locator('.md-ev').evaluateAll((els) => els.map((el) => new Date(el.querySelector('time').getAttribute('datetime')).getTime()));
       assert.deepEqual(order, [...order].sort((x, y) => y - x));
       assert.equal(order.length, 4, 'three looks and one buy: nothing else is told');
-      // The agent with nothing on record has no line of its own; it is named as having done nothing yet.
+      // The agent with nothing on record has no line of its own. changed on purpose: owner's copy sweep, it is not
+      // named again in a "nothing done yet" line under the feed.
       assert.equal(await page.locator('.md-ev[data-agent="h-dual"]').count(), 0);
-      assert.equal(await page.locator('.md-quiet').getAttribute('data-quiet'), 'h-dual');
-      assert.match(await page.locator('.md-quiet').innerText(), W.quiet);
+      assert.equal(await page.locator('.md-quiet').count(), 0);
       assert.match(await page.locator('.md-run').innerText(), W.run);
       assert.deepEqual(errors, []);
       await done();
@@ -371,18 +376,18 @@ describe('My agents under the chart: the controls', () => {
 // promises (they are the hire sheet's checklist) or a line under "could not read"; the demo says "demo" once.
 const EMPTY = {
   en: {
-    none: { title: 'Let an agent trade for you', start: /^Start BTC .+/, browse: 'See all agents', hint: 'Moa’s default for BTC' },
+    none: { title: 'Let an agent trade for you', start: /^Start BTC .+/, browse: 'See all agents' },
     demo: { tag: 'Demo', line: /^This is a demo\. No order is sent anywhere\.$/ },
     login: { title: 'Log in to hire for real', line: 'The demo works without logging in.', login: 'Log in', demo: 'Try the demo' },
-    loading: 'Loading your agents',
+    loading: 'Loading your agents…',
     failed: { title: 'Could not read your vault', retry: 'Try again' },
     agentsTab: /^Agents$/,
   },
   ko: {
-    none: { title: '에이전트에게 맡겨 보세요', start: /^BTC .+ 시작하기$/, browse: '에이전트 둘러보기', hint: 'Moa가 고른 BTC 기본이에요' },
+    none: { title: '에이전트에게 맡겨 보세요', start: /^BTC .+ 시작하기$/, browse: '에이전트 둘러보기' },
     demo: { tag: '데모', line: /^지금은 데모예요\. 주문은 어디에도 보내지 않아요\.$/ },
     login: { title: '로그인하면 진짜로 맡길 수 있어요', line: '로그인 없이도 데모로 써 볼 수 있어요.', login: '로그인', demo: '데모로 써 보기' },
-    loading: '내 에이전트를 불러오는 중',
+    loading: '내 에이전트를 불러오는 중…',
     failed: { title: '금고를 읽지 못했어요', retry: '다시 시도' },
     agentsTab: /^에이전트$/,
   },
@@ -413,7 +418,8 @@ describe('My agents under the chart: with no agents', () => {
       await page.waitForFunction(() => { const b = document.querySelector('.md-empty .md-start'); return !!b && !b.disabled; }, null, { timeout: 120_000 });
       assert.equal(await e.locator('.md-empty-act button').count(), 2);
       assert.match((await start.innerText()).trim(), W.none.start);
-      assert.equal(await e.locator('.md-empty-hint').innerText(), W.none.hint);
+      // changed on purpose: owner's copy sweep. No caption under the two actions.
+      assert.equal(await e.locator('.md-empty-hint').count(), 0);
       assert.equal(await e.locator('.md-browse').innerText(), W.none.browse);
       await start.click();
       await page.waitForSelector('.modal #hire-budget', { timeout: 10_000 });

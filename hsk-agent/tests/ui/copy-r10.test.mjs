@@ -1,5 +1,5 @@
 // Round 10, team C: copy and consistency. Moa AI's calm state on the market page (no key or API talk, no dead
-// button), the market's exchange strip, the 내 에이전트 page in demo (데모 badge, 예산, no green count), the builder
+// button), the market's exchange strip, the 내 에이전트 page in demo (데모 count, 예산, no green count), the builder
 // (step labels, one baseline number, known strategies), the hire sheet under an invalid budget, the chat's chip per
 // page, and the basket's one sentence in the chat. The demo server has no AI key, so Moa AI rests here for real.
 // MOA_UI_SHOTS=<dir> saves screenshots.
@@ -61,8 +61,8 @@ describe('Moa AI on the market page while it rests (C4)', () => {
 });
 
 describe('내 에이전트 page in demo (C6)', () => {
-  for (const [lang, w] of [['ko', { badge: '데모', count: '데모 2개', ring: '예산', line: /^주문을 보내지 않아요\.$/ }], ['en', { badge: 'Demo', count: '2 in the demo', ring: 'Budget', line: /^Orders are not sent\.$/ }]]) {
-    test(`the 데모 badge and line, "예산", no green count, the dock's status words (${lang})`, async () => {
+  for (const [lang, w] of [['ko', { count: '데모 2개', ring: '예산', line: /^주문을 보내지 않아요\.$/ }], ['en', { count: '2 in the demo', ring: 'Budget', line: /^Orders are not sent\.$/ }]]) {
+    test(`the 데모 count and line, "예산", no green count, the dock's status words (${lang})`, async () => {
       const { page, errors, done } = await plain(DESK, lang, [mk('h-basket', 'basket', 'BTC', { budget: 100 }), mk('h-dual', 'dualMom', 'BTC', { paused: true })]);
       await page.locator('.tdock .md-row').first().waitFor({ timeout: 60_000 });
       // the paused one: its words do not change while the page is read (the basket may ask to buy at any moment)
@@ -70,10 +70,12 @@ describe('내 에이전트 page in demo (C6)', () => {
       await go(page, 'mine');
       await page.locator('.mine-page .pf').waitFor({ timeout: 30_000 });
       const pf = page.locator('.mine-page .pf');
-      assert.equal(await pf.locator('.fork-badge').innerText(), w.badge);
+      // changed on purpose: owner's copy sweep. One demo pill with the count, not a 데모 badge beside it.
+      await pf.locator('.pf-live[data-demo]').waitFor({ timeout: 30_000 });   // the vault has answered: no vault, a demo
+      assert.equal(await pf.locator('.fork-badge').count(), 0);
       assert.equal(await pf.locator('.pf-live').innerText(), w.count);
       assert.equal(await pf.locator('.pf-live.on').count(), 0, 'no green "running" in demo');
-      // Copy sweep (changed on purpose): the portfolio wears the 데모 badge; that nothing is sent is said once on the
+      // Copy sweep (changed on purpose): the portfolio wears the 데모 count; that nothing is sent is said once on the
       // page, in the vault card, not again beside the ring.
       assert.equal(await pf.locator('.pf-demo').count(), 0);
       assert.match(await page.locator('.mine-page .vc-demo').innerText(), w.line);
@@ -119,13 +121,14 @@ describe('the builder (C3)', () => {
 });
 
 describe('the hire sheet and the chat (C2, C9)', () => {
+  // changed on purpose: owner's copy sweep. The sheet never shows a past result worked out again at the budget; under an invalid budget
+  // that still holds.
   test('an invalid budget shows no past result worked out for another budget', async () => {
     const { page, errors, done } = await openAt(DESK, 'ko');
     await firstRow(page);
     const row = page.locator('.hz-col .hz-row[data-agent]:not([data-agent^="basket-"]):not([data-agent^="daily-"]) .hz-act').first();
     await row.click();
     await page.waitForSelector('.modal #hire-budget', { timeout: 10_000 });
-    await page.waitForFunction(() => [...document.querySelectorAll('.modal .hire-sub')].some((el) => /다시 계산/.test(el.textContent)), null, { timeout: 30_000 }).catch(() => undefined);
     await page.locator('#hire-budget').fill('abc');
     await page.waitForTimeout(500);
     const subs = await page.locator('.modal .hire-sub').allInnerTexts();

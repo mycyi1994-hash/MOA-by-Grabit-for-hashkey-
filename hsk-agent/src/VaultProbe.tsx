@@ -14,7 +14,6 @@ import { ProbeError, runProbe, strangerFrom, usdOf, type AttemptId, type ProbeCh
 
 const ORDER: AttemptId[] = ['withdraw', 'overLimit', 'unlisted', 'badPrice', 'stranger', 'normal'];
 const usd = (v: bigint) => { const n = usdOf(v); return `$${n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`; };
-const short = (a: string) => `${a.slice(0, 6)}…${a.slice(-4)}`;
 /** The app's one line to the node (src/dex.ts): its limiter, its node. */
 const chain: ProbeChain = { code: (a) => codeAt(a), call: (tx, block) => callAs(tx, block) };
 
@@ -86,7 +85,6 @@ export default function VaultProbe({ address }: { address: Address }) {
         <span className="vp-title"><b>{t.vpTitle}</b><small>{t.vpSub}</small></span>
         <span className="vp-act">
           <button className="btn-primary vp-go" onClick={start} disabled={running}>{running ? <>{t.vpRunning}<WaitDots /></> : <><Icon name="shield" size={16} />{res || err ? t.vpAgain : t.vpGo}</>}</button>
-          <small>{t.vpFree}</small>
         </span>
       </header>
 
@@ -116,7 +114,6 @@ export default function VaultProbe({ address }: { address: Address }) {
         </ol>
       )}
 
-      {res && <p className="vp-foot">{t.vpFoot}{res.facts.agent && <> {t.vpAs(short(res.facts.agent))}.</>}</p>}
     </section>
   );
 }

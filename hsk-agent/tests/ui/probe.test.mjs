@@ -63,8 +63,9 @@ describe('the public vault test', () => {
     assert.match(sum, /^5 of 5 blocked\s+1 normal trade passes/);
     assert.match(sum, new RegExp(`Block ${BLOCK_TEXT}\\s*·\\s*tested just now`));
     assert.doesNotMatch(sum, /not tested/);
-    // Copy sweep (changed on purpose): the foot names the method once; "nothing is sent" is the panel's opening line.
-    assert.match(await panel.locator('.vp-foot').innerText(), /Simulations only \(eth_call\)\..*Asked as the agent key 0x8C35…1bAE/s);
+    // changed on purpose: owner's copy sweep. No foot under the results; "nothing is sent" is the panel's opening line,
+    // and who the page asked as is checked on the calls below.
+    assert.equal(await panel.locator('.vp-foot').count(), 0);
     // what the page asked the node: six simulated calls, five as the agent and one as a stranger, all pinned to the block; never a transaction
     assert.equal(node.sims.length, 6);
     assert.ok(node.sims.every((s) => s.block === `0x${BLOCK.toString(16)}`), 'every simulation is pinned to the block the facts were read at');
@@ -163,25 +164,24 @@ describe('the public vault test', () => {
   });
 });
 
-describe('when and at which block numbers were read', () => {
-  test('the vault page: the block comes with the read itself, and the age moves on without reading again', async () => {
+// changed on purpose: owner's copy sweep. "Block N · read 2 min ago" under the vault, the arbitrage tab and the
+// on-chain tab was an "as of" line; it is gone. The probe's result keeps its block (checked above): there it is the
+// result itself, the block the attacks were tried at.
+describe('no "as of" line under numbers read from the chain', () => {
+  test('the vault page shows the vault from one read, with no block line under it', async () => {
     const o = await open('desktop', '', { 'moa.lang': 'en' });
-    await o.page.clock.install();
     const node = await fakeNode(o.page, vault());
     await o.page.goto(`${BASE}/?vault=${FAKE_VAULT}`);
-    const stamp = o.page.locator('.vv-stamp .rs');
-    await stamp.waitFor({ timeout: 30_000 });
-    assert.match(await stamp.innerText(), new RegExp(`^Block ${BLOCK_TEXT}\\s*·\\s*read just now$`));
+    await o.page.locator('.vv-nums .lead dd').filter({ hasText: /^\$/ }).waitFor({ timeout: 30_000 });
+    assert.equal(await o.page.locator('.vv-stamp, .vv-card .rs').count(), 0);
     assert.ok(!node.methods.has('eth_blockNumber'), 'no extra call for the block number');
-    await o.page.clock.fastForward(125_000);
-    assert.match(await stamp.innerText(), new RegExp(`^Block ${BLOCK_TEXT}\\s*·\\s*read 2 min ago$`));
     assert.deepEqual(o.errors, []);
     await o.done();
   });
 
-  test('the vault page in Korean on a phone', async () => {
+  test('the vault page in Korean on a phone: no block line, nothing wider than the screen', async () => {
     const { page, errors, done } = await at('phone', vault(), 'ko');
-    assert.match(await page.locator('.vv-stamp .rs').innerText(), new RegExp(`^블록 ${BLOCK_TEXT}\\s*·\\s*방금 읽음$`));
+    assert.equal(await page.locator('.vv-stamp, .vv-card .rs').count(), 0);
     assert.ok(await noOverflow(page));
     assert.deepEqual(errors, []);
     await done();
@@ -195,20 +195,10 @@ describe('when and at which block numbers were read', () => {
     return o;
   }
 
-  test('the arbitrage tab (the gap between HSKSwap and the exchange): the block of the pool read (the real chain) and its age', async () => {
+  test('the arbitrage tab: the gap, and no block line under it', async () => {
     const { page, errors, done } = await dock('Arbitrage');
     await page.waitForSelector('.sx-now > b, .sx-now .sx-none', { timeout: 60_000 });
-    if (await page.locator('.sx-now > b').count()) {
-      const text = await page.locator('.sx-now .rs').innerText();
-      assert.match(text, /^Block \d{2},\d{3},\d{3}\s*·\s*read just now$/);
-      // it is the chain's block now, not a number from anywhere else
-      const head = parseInt((await (await fetch('https://mainnet.hsk.xyz', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] }) })).json()).result, 16);
-      const shown = Number(text.match(/[\d,]+/)[0].replace(/,/g, ''));
-      assert.ok(Math.abs(head - shown) < 300, `block ${shown} is the chain's head (${head}) within ten minutes`);
-    } else {
-      // no price was read (the pool or both exchanges did not answer): then there is no stamp either
-      assert.equal(await page.locator('.sx-now .rs').count(), 0);
-    }
+    assert.equal(await page.locator('.sx .rs').count(), 0);
     assert.deepEqual(errors, []);
     await done();
   });
@@ -216,22 +206,11 @@ describe('when and at which block numbers were read', () => {
   const flow = { buy: 1200, sell: 800, net: 400, count: 14 };
   const view = (over = {}) => ({ asset: 'HSK', at: Date.now() - 3 * 60_000 - 5_000, since: Date.now() - 30 * 86_400_000, day: flow, week: flow, side: 'buyers', days: [{ day: Date.now() - 86_400_000, ...flow }], liquidity: { now: 52_000 }, ...over });
 
-  test('the on-chain tab: the block the server read up to, and how long ago', async () => {
+  test('the on-chain tab: the flow, and no block or age line under it', async () => {
     const { page, errors, done } = await dock('On-chain', () => ({ view: view({ block: BLOCK }), read: {} }));
-    const stamp = page.locator('.ow-now .rs');
-    await stamp.waitFor({ timeout: 30_000 });
-    assert.match(await stamp.innerText(), new RegExp(`^Block ${BLOCK_TEXT}\\s*·\\s*read 3 min ago$`));
-    assert.deepEqual(errors, []);
-    await done();
-  });
-
-  test('the on-chain tab with a record that has no block: the time only, never a made-up block', async () => {
-    const { page, errors, done } = await dock('On-chain', () => ({ view: view(), read: {} }));
-    const stamp = page.locator('.ow-now .rs');
-    await stamp.waitFor({ timeout: 30_000 });
-    assert.match(await stamp.innerText(), /^read 3 min ago$/);
-    assert.equal(await stamp.locator('.rs-block').count(), 0);
-    assert.doesNotMatch(await page.locator('.ow').innerText(), /Block/);
+    await page.locator('.ow-now .ow-side').waitFor({ timeout: 30_000 });
+    assert.equal(await page.locator('.ow .rs').count(), 0);
+    assert.doesNotMatch(await page.locator('.ow').innerText(), /Block|min ago/);
     assert.deepEqual(errors, []);
     await done();
   });

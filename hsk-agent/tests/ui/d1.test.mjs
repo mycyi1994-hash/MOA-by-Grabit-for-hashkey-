@@ -1,11 +1,12 @@
 // Round 9, team D1: the area under the chart and colour, as a person sees it.
-//   - at most three control layers before the first agent (tabs, one bar with the side and the period, one line);
+//   - at most two control layers before the first agent (tabs, one bar with the side and the period; owner's copy
+//     sweep: no line under it on the DEX side);
 //   - Moa AI in one slot (pinned over the columns) at 2000, 1440 and 390; resting here, it shows its last recorded
 //     decision read-only, never a disabled hire button;
-//   - colour: green only for money above what was put in (the detail's period cells, the curve, the badges);
+//   - colour: the detail's period cells and the curve (owner's copy sweep: no badges against holding anywhere);
 //   - a lab agent's detail carries the lab warning and no risk dots; the tab row holds no long note at 2000 and keeps
 //     ✕ on its row at 390;
-//   - My agents with no vault: the 데모 badge, "주문은 어디에도 보내지 않아요", the ring labelled 예산;
+//   - My agents with no vault: one 데모 pill, "주문은 어디에도 보내지 않아요", the ring labelled 예산;
 //   - recent swaps in plain words; one button system; Korean headings that break between words.
 // Mocked responses here are test data only.
 import { after, describe, test } from 'node:test';
@@ -31,12 +32,13 @@ async function plain(viewport, lang = 'ko', storage = {}, setup) {
 
 describe('the board under the chart', () => {
   for (const [name, view] of [['1210x935', OWNER_W], ['1440x900', DESK], ['2000x1100', WIDE], ['390x844', PHONE]]) {
-    test(`${name}: tabs, one bar, one line, then Moa AI in its pinned slot and the columns; nothing wider than the screen`, async () => {
+    test(`${name}: tabs, one bar, then Moa AI in its pinned slot and the columns; nothing wider than the screen`, async () => {
       const { page, errors, done } = await openAt(view, 'ko');
       await firstRow(page);
       await page.locator('.hz-pin .hz-row.ai').waitFor({ timeout: 30_000 });
       await settled(page);
-      // The controls over the first agent, top to bottom: the dock's tabs, the bar, the line. Nothing else.
+      // The controls over the first agent, top to bottom: the dock's tabs, the bar. Nothing else (changed on purpose:
+      // owner's copy sweep, the DEX side's caption line is gone).
       const layers = await page.evaluate(() => {
         const tk = document.querySelector('.tk');
         const hz = tk.querySelector('.hz');
@@ -46,19 +48,17 @@ describe('the board under the chart', () => {
         return { before, inHz };
       });
       assert.deepEqual(layers.before, ['vn-bar'], 'one bar over the board');
-      assert.deepEqual(layers.inHz, ['tk-line'], 'one line, then Moa AI');
-      // The bar holds the side and the period; the line holds the side's caption and the reading of the badges.
+      assert.deepEqual(layers.inHz, [], 'Moa AI straight under the bar');
+      // The bar holds the side and the period.
       assert.equal(await page.locator('.vn-bar .vn-switch').count(), 1);
       assert.equal(await page.locator('.vn-bar .pf-switch').count(), 1);
-      assert.equal(await page.locator('.tk-line .vn-line').count(), 1);
-      assert.equal(await page.locator('.hz-line:not(.tk-line .hz-line)').count(), 0, 'no second grey note');
+      assert.equal(await page.locator('.tk-line, .hz-line').count(), 0, 'no caption line and no grey note');
       // Moa AI: one slot, over the columns, whatever the size.
       assert.equal(await page.locator('.hz-row.ai').count(), 1);
       const [ai, grid] = await Promise.all([page.locator('.hz-pin .hz-row.ai').boundingBox(), page.locator('.hz-grid').boundingBox()]);
       assert.ok(ai.y + ai.height <= grid.y + 1, 'Moa AI is over the columns');
-      // Every row with an amount keeps a short comparison against holding.
-      const bare = await page.locator('.hz-grid .hz-row[data-agent]:not([hidden])').evaluateAll((xs) => xs.filter((r) => r.getClientRects().length && r.querySelector('.hz-money .ct') && !r.querySelector('.hz-money .pf-vs')).map((r) => r.dataset.agent));
-      assert.deepEqual(bare, []);
+      // changed on purpose: owner's copy sweep. A row's amount stands alone: no comparison badge beside it.
+      assert.equal(await page.locator('.hz-grid .pf-vs').count(), 0, 'no badge against holding');
       // One button system: the hire buttons are the solid primary, all the same height.
       const heights = await page.locator('.hz-grid .hz-act:visible').evaluateAll((xs) => [...new Set(xs.map((x) => Math.round(x.getBoundingClientRect().height)))]);
       assert.equal(heights.length, 1, `one height for the row actions (${heights.join(', ')})`);
@@ -90,19 +90,21 @@ describe('the board under the chart', () => {
 });
 
 describe('colour: green only for money above what was put in', () => {
-  test('the detail: a period that beat holding on a loss reads "lost less" in ink; the curve is never red; risk is not green', async () => {
+  // changed on purpose: owner's copy sweep. The period cells are the switch and the number, with no verdict word under
+  // them; what stays is that nothing in the detail is green unless the money went up.
+  test('the detail: the period cells are numbers only, green only above the stake; risk is not green', async () => {
     const { page, errors, done } = await openAt(DESK, 'en');
     await firstRow(page);
     await page.locator('.hz-col[data-horizon="long"] .hz-row[data-agent] .hz-open').first().click();
     await page.locator('.bt .dt-cells').waitFor({ timeout: 30_000 });
     await settled(page);
     const pos = await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--pos').trim());
-    const cells = await page.locator('.dt-cell').evaluateAll((xs) => xs.map((x) => ({ cls: x.className, pct: x.querySelector('b')?.getAttribute('aria-label') ?? x.querySelector('b')?.textContent ?? '', em: x.querySelector('em')?.textContent ?? '', color: getComputedStyle(x.querySelector('em')).color })));
+    const cells = await page.locator('.dt-cell').evaluateAll((xs) => xs.map((x) => ({ em: x.querySelectorAll('em').length, pct: x.querySelector('b')?.textContent ?? '', color: getComputedStyle(x.querySelector('b')).color })));
     const green = (c) => /rgb\(24, 128, 56\)/.test(c);
+    assert.equal(cells.length, 3);
     for (const c of cells) {
-      if (/\bgain\b/.test(c.cls)) assert.match(c.pct, /^\+/, `green only above the stake: ${JSON.stringify(c)}`);
-      else assert.equal(green(c.color), false, `not green: ${JSON.stringify(c)}`);
-      if (/\bless\b/.test(c.cls)) assert.match(c.em, /lost less/);
+      assert.equal(c.em, 0, `no verdict word under the number: ${JSON.stringify(c)}`);
+      if (green(c.color)) assert.match(c.pct, /^\+/, `green only above the stake: ${JSON.stringify(c)}`);
     }
     assert.equal(pos.length > 0, true);
     // risk dots: never green
@@ -112,12 +114,14 @@ describe('colour: green only for money above what was put in', () => {
     await done();
   });
 
-  test('the badges: behind holding is an outline in ink, not a red pill', async () => {
+  // changed on purpose: owner's copy sweep. There are no badges against holding to colour; no amount is red either.
+  test('the rows: no badge, and no amount in red', async () => {
     const { page, errors, done } = await openAt(DESK, 'ko');
     await firstRow(page);
     await settled(page);
-    const reds = await page.locator('.hz .pf-vs.behind').evaluateAll((xs) => xs.map((x) => getComputedStyle(x).backgroundColor).filter((c) => !/rgba\(0, 0, 0, 0\)|transparent/.test(c)));
-    assert.deepEqual(reds, [], 'no filled red badge');
+    assert.equal(await page.locator('.hz .pf-vs').count(), 0, 'no badge');
+    const reds = await page.locator('.hz .hz-money .ct').evaluateAll((xs) => xs.map((x) => getComputedStyle(x).color).filter((c) => /rgb\(2[0-9]{2}, [0-9]{1,2}, [0-9]{1,2}\)/.test(c)));
+    assert.deepEqual(reds, [], 'no red amount');
     assert.deepEqual(errors, []);
     await done();
   });
@@ -147,13 +151,14 @@ describe('the detail under the chart', () => {
     await done();
   });
 
-  test('2000: the fee note is under the detail, not in the tab row; 390: ✕ stays on the tab row and no tab is cut', async () => {
+  // changed on purpose: owner's copy sweep. The fee and replay footnote under the detail is gone (the risks say it once, on the trust page).
+  test('2000: no footnote under the detail and none in the tab row; 390: ✕ stays on the tab row and no tab is cut', async () => {
     {
       const { page, errors, done } = await openAt(WIDE, 'ko');
       await labDetail(page);
       const head = await page.locator('.tdock-head').innerText();
       assert.ok(head.length < 80, `the tab row is tabs only (${head.length} chars)`);
-      assert.match(await page.locator('.bt .dt-foot').innerText(), /수수료/);
+      assert.equal(await page.locator('.bt .dt-foot').count(), 0);
       assert.deepEqual(errors, []);
       await done();
     }
@@ -176,13 +181,15 @@ describe('My agents with no vault', () => {
   const NOW = Date.now(), H = 3_600_000;
   const mk = (id, rule) => ({ id, createdAt: NOW - 5 * H, source: { type: 'market', agentId: `${rule}-BTCUSDT-PERPETUAL`, kind: 'position', rule, base: 'BTC' }, asset: 'BTC', perBuyUsd: 10, budgetUsd: 100, mode: 'auto', paused: false, fired: [], fills: [], log: [{ at: NOW - 5 * H, k: 'hired', to: { perBuyUsd: 10, budgetUsd: 100 } }] });
   for (const lang of ['ko', 'en']) {
-    test(`${lang}: logged out on a server that can trade, with two demo agents: the demo badge and line, 예산 on the ring, no green "running"`, async () => {
+    test(`${lang}: logged out on a server that can trade, with two demo agents: one demo pill and line, 예산 on the ring, no green "running"`, async () => {
       const words = lang === 'ko' ? { tag: '데모', line: /주문은 어디에도 보내지 않아요/, ring: '예산', not: /작동 중/ } : { tag: 'Demo', line: /No order is sent anywhere/, ring: 'Budget', not: /running/ };
       const { page, errors, done } = await plain(OWNER_W, lang, { 'moa.hired.v1': JSON.stringify([mk('h1', 'basket'), mk('h2', 'trend')]) },
         (p) => p.route('**/api/vault', (route) => route.fulfill({ contentType: 'application/json', body: JSON.stringify({ configured: false, service: true, signedIn: false }) })));
       await page.locator('.tdock .md-row').first().waitFor({ timeout: 60_000 });
-      await page.locator('.md-sum .fork-badge').waitFor({ timeout: 30_000 });
-      assert.equal(await page.locator('.md-sum .fork-badge').innerText(), words.tag);
+      // changed on purpose: owner's copy sweep. One demo pill with the count ("데모 2개"), not a 데모 badge beside it.
+      await page.locator('.md-sum .pf-live[data-demo]').waitFor({ timeout: 30_000 });
+      assert.match(await page.locator('.md-sum .pf-live[data-demo]').innerText(), new RegExp(words.tag, 'i'));
+      assert.equal(await page.locator('.md-sum .fork-badge').count(), 0);
       assert.match(await page.locator('.md-sum .md-demo').innerText(), words.line);
       assert.equal(await page.locator('.md-ring .pf-center > small').innerText(), words.ring);
       assert.doesNotMatch(await page.locator('.md-sum .md-head').innerText(), words.not);
@@ -194,19 +201,20 @@ describe('My agents with no vault', () => {
 });
 
 describe('recent swaps', () => {
-  test('compact rows in plain words: "10시간 전", a dollar sign on the price, and a line when the pool is quiet', async () => {
+  // changed on purpose: owner's copy sweep. No extra line when the pool is quiet: the rows say it.
+  test('compact rows in plain words: "10시간 전", a dollar sign on the price, and no line under them', async () => {
     const { page, errors, done } = await openAt(OWNER_W, 'ko');
     await page.waitForSelector('.chart-card', { timeout: 30_000 });
     await page.locator('.segmented.venue button').nth(1).click();
     await page.locator('.tdock-tabs [role=tab]', { hasText: '최근 스왑' }).click({ timeout: 60_000 });
-    await page.locator('.swp[data-swaps], .swp-note[data-quiet]').first().waitFor({ timeout: 90_000 });
+    await page.locator('.swp[data-swaps], .swp-note').first().waitFor({ timeout: 90_000 });
     const rows = await page.locator('.swp-row').evaluateAll((xs) => xs.map((x) => ({ price: x.querySelector('.swp-price').textContent, ago: x.querySelector('.swp-ago').textContent })));
     for (const r of rows) {
       assert.match(r.price, /^\$[\d,]+(\.\d+)?$/, `price with $: ${r.price}`);
       assert.match(r.ago, /^\d+(초|분|시간|일) 전$/, `when in words: ${r.ago}`);
       if (Number(r.price.replace(/[$,]/g, '')) >= 1000) assert.doesNotMatch(r.price, /\./, 'no cents above $1,000');
     }
-    if (rows.length && rows.length < 5) assert.match(await page.locator('.swp-note').innerText(), /조용한 풀이에요/);
+    if (rows.length) assert.equal(await page.locator('.swp-note').count(), 0, 'no quiet-pool line');
     assert.ok(await noOverflow(page));
     assert.deepEqual(errors, []);
     await done();
@@ -217,7 +225,9 @@ describe('text', () => {
   test('Korean headings and helper lines break between words', async () => {
     const { page, errors, done } = await openAt(OWNER_W, 'ko');
     await firstRow(page);
-    const styles = await page.evaluate(() => ['.hz-head', '.hz-head small', '.tk-line'].map((s) => { const el = document.querySelector(s); return el ? getComputedStyle(el).wordBreak : 'missing'; }));
+    // changed on purpose: owner's copy sweep. The line under the bar and the column captions are gone; the names and
+    // the mix's one sentence are what wrap now.
+    const styles = await page.evaluate(() => ['.hz-head', '.hz-name', '.mix-sum'].map((s) => { const el = document.querySelector(s); return el ? getComputedStyle(el).wordBreak : 'missing'; }));
     assert.deepEqual(styles, ['keep-all', 'keep-all', 'keep-all']);
     assert.deepEqual(errors, []);
     await done();

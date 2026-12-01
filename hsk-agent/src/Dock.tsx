@@ -28,7 +28,7 @@ import { Icon, Spark } from './Icons.tsx';
 import { CountTo, go, MorphPaths, Reveal, SlidePill } from './motion.tsx';
 import type { Pt } from './tween.ts';
 import SpreadPanel from './SpreadPanel.tsx';
-import { PERIODS, PeriodSwitch, periodMark, periodResult, stakeOf, usePeriod, won, type PeriodDays } from './Perf.tsx';
+import { PERIODS, PeriodSwitch, periodResult, stakeOf, usePeriod, won, type PeriodDays } from './Perf.tsx';
 import { VenueSwitch } from './Venues.tsx';
 import { useCexOn } from './cexTrade.ts';
 import HorizonBoard, { boardColumns } from './Horizons.tsx';
@@ -258,10 +258,8 @@ function cropTo(a: Agent, days: number): Agent {
  * when it works and when it struggles; hire. Everything else is in closed "자세히" sections: how it works, more
  * numbers (steadiness, trades), the record in parts and how fills were priced, the evidence, and every trade.
  */
-function Backtest({ a, year, ranked, cursor, note, onSelect, onHire, onAsk }: {
+function Backtest({ a, year, ranked, cursor, onSelect, onHire, onAsk }: {
   a: Agent; year: Agent; ranked: Agent[]; period: Period; cursor: number | null;
-  /** How the replay was priced and that the past promises nothing: under the detail, not in the tab row. */
-  note: string;
   onSelect: (a: Agent) => void; onHire: (a: Agent) => void; onAsk: (a: Agent) => void;
 }) {
   const { t, lang } = useT();
@@ -321,12 +319,11 @@ function Backtest({ a, year, ranked, cursor, note, onSelect, onHire, onAsk }: {
 
         <div className="dt-cells" role="group" aria-label={t.pfPeriod}>
           {PERIODS.map((d) => {
-            const x = periodResult(a, d), v = x && periodMark(t, x);
+            const x = periodResult(a, d);
             return (
-              <button key={d} className={`dt-cell${win === d && !live ? ' on' : ''} ${v ? v.cls : ''}`} disabled={!x || live} aria-pressed={win === d} onClick={() => setPagePeriod(d)}>
+              <button key={d} className={`dt-cell${win === d && !live ? ' on' : ''}`} disabled={!x || live} aria-pressed={win === d} onClick={() => setPagePeriod(d)}>
                 <small>{t.pfName[d]}</small>
                 <b>{x ? <CountTo value={Math.round(x.total * 100)} from={0} format={signedPct} /> : '—'}</b>
-                <em data-tip={v ? v.tip : t.pfNoData}>{v ? `${v.mark} ${v.word}` : t.pfNoData}</em>
               </button>
             );
           })}
@@ -352,7 +349,6 @@ function Backtest({ a, year, ranked, cursor, note, onSelect, onHire, onAsk }: {
         <Curves a={live ? a : cropTo(a, win)} peers={[]} upto={cursor} label={(v) => m(v, true)} onPick={onSelect} />
         <div className="bt-legend">
           <span><i className="lg-agent" />{t.btAgent}</span><span><i className="lg-hold" />{t.acHold}</span>
-          <span className="bt-span">{day(a.from)} – {day(a.to)}</span>
         </div>
         <details className="dt-more" open={live}>
           <summary>{t.dtMore}<Icon name="down" size={14} /></summary>
@@ -425,7 +421,6 @@ function Backtest({ a, year, ranked, cursor, note, onSelect, onHire, onAsk }: {
             )}
           </details>
         </details>
-        {note && <p className="dt-foot">{note}</p>}
       </section>
     </Reveal>
   );
@@ -465,7 +460,6 @@ export default function Dock({ venue, coin, list, failed, sel, shown, period, cu
 
   // What the side lists, column by column (horizons.ts): the detail view steps through it in the same order.
   const all = useMemo(() => listedOn(side, list ?? []), [side, list]);
-  const seamDay = shown?.seam ? new Date(shown.seam * 1000).toISOString().slice(0, 10) : '';
   const [pPeriod, setPPeriod] = usePeriod();
   const ranked = useMemo(() => { const cols = boardColumns(all); return HORIZONS.flatMap((h) => cols[h]); }, [all]);
   // Just holding the coin over the period, said once, beside the period it is for.
@@ -501,7 +495,6 @@ export default function Dock({ venue, coin, list, failed, sel, shown, period, cu
     const id = sel?.id;
     go(() => { onSelect(null); setTab('top'); }, { scope: 'dock', from: tab === 'bt' ? title() : null, to: () => { restoreList(); return id ? rowOf(id) : null; } });
   };
-  const note = tab === 'bt' && shown ? `${seamDay ? `${t.btSeam(seamDay)} ` : ''}${t.acFoot(`${(shown.fee * 100).toFixed(1)}%`, shown.days, shown.interval)}` : '';
 
   return (
     <section className={`tdock venue-${venue}`} aria-label={t.mkTitle}>
@@ -531,22 +524,18 @@ export default function Dock({ venue, coin, list, failed, sel, shown, period, cu
         {tab === 'mine' && mine && <MineHostContext.Provider value={{ coin, start: list ? list.find((a) => isDefault(a) && a.runnable) ?? null : failed ? null : undefined, onHire, onList: () => pick('top') }}>{mine}</MineHostContext.Provider>}
         {tab === 'top' && (
           <div className="tk" key={`top-${venue}-${coin}`} data-venue={side}>
-            {/* One bar: the side, the period the amounts are for, and what just holding would be (said once, for every
-                row). The side's caption and how to read the badges follow as one line (Horizons.tsx). */}
+            {/* One bar: the side, the period, and what just holding would be: the one reference for every row on the
+                board (owner's copy sweep: no caption and no cost footnote beside it). */}
             <div className="vn-bar">
               <VenueSwitch value={side} onChange={setSide} cexOn={cexOn} />
               <PeriodSwitch value={pPeriod} onChange={setPPeriod} />
-              <div className="vn-period">
-                <span>{t.vnIf(won(lang, stakeOf(lang)))}</span>
-                {held && <span className="vn-hold">{t.pfHoldName(coin)} <b>{won(lang, stakeOf(lang) * (1 + held.hold))}</b></span>}
-                {side === 'cex' && <span className="vn-cost">{t.hzCexCost}</span>}
-              </div>
+              {held && <span className="vn-hold" data-hold={held.hold}>{t.pfHoldName(coin)} <b>{won(lang, stakeOf(lang) * (1 + held.hold))}</b></span>}
             </div>
             <HorizonBoard side={side} coin={coin} chart={venue} list={list} failed={failed} period={pPeriod} onRetry={onRetry} onOpen={openAgent} onHire={onHire}
-              onSpread={(ASSETS as string[]).includes(coin) ? () => pick('spread') : undefined} onLp={onLp ? () => onLp() : undefined} />
+              onSpread={(ASSETS as string[]).includes(coin) ? () => pick('spread') : undefined} onLp={onLp} />
           </div>
         )}
-        {tab === 'bt' && sel && shown && <Backtest a={shown} year={sel} ranked={ranked} period={period} cursor={cursor} note={note} onSelect={onSelect} onHire={onHire} onAsk={onAsk} />}
+        {tab === 'bt' && sel && shown && <Backtest a={shown} year={sel} ranked={ranked} period={period} cursor={cursor} onSelect={onSelect} onHire={onHire} onAsk={onAsk} />}
         {tab === 'spread' && (ASSETS as string[]).includes(coin) && <SpreadPanel key={coin} asset={coin as Asset} onHire={onHire} />}
         {tab === 'chain' && coin === 'HSK' && <OnchainPanel />}
         {tab === 'swaps' && swaps}

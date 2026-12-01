@@ -19,17 +19,13 @@ const H = 3_600_000, H8 = 8 * H;
 const WORDS = {
   en: {
     tab: 'Arbitrage', names: ['Buy low, sell back', 'Both sides at once', 'Collect funding'], vault: 'Works from your vault', cex: 'Needs the exchange',
-    off: 'Moa does not send exchange orders yet', start: 'Preview', hire: 'Give it to the hunter', noBuys: /It has not bought yet\. It buys when a chance comes\./,
-    earn: '$1,000 earns about $0.30 a day', pay: '$1,000 would pay about $0.60 a day', range: 'Average of 100 settlements, Oct 27 – Nov 29',
-    leftOut: /Not counted: exchange fees, the pool’s gap when buying, margin and liquidation risk on the short\./, records: /\d+ of \d+ records were cheaper than usual by more than the vault’s round trip/,
-    be: /^About [\d,]+ days of funding to pay back \$[\d.]+: buying and selling back on HSKSwap$|^The pool’s depth was not read/, never: 'Funding is below zero now: waiting never pays back the costs.',
+    off: 'Moa does not send exchange orders yet', start: 'Preview', hire: 'Give it to the hunter',
+    earn: '$1,000 earns about $0.30 a day', pay: '$1,000 would pay about $0.60 a day',
   },
   ko: {
     tab: '아비트라지', names: ['싸게 사서 되팔기', '양쪽에서 동시에', '펀비 받기'], vault: '금고로 가능', cex: '거래소 필요',
-    off: '거래소 주문은 아직 보내지 않아요', start: '미리보기', hire: '헌터에게 맡기기', noBuys: /아직 산 적이 없어요\. 기회가 오면 사요\./,
-    earn: '$1,000이면 하루 약 $0.30', pay: '$1,000이면 하루 약 $0.60를 내요', range: '10월 27일~11월 29일 정산 100번 평균',
-    leftOut: /빠진 것: 거래소 수수료, 살 때 풀 가격 차이, 선물 증거금과 청산 위험\./, records: /기록 \d+번 중 \d+번은 평소보다 금고 왕복 비용 이상 쌌어요/,
-    be: /^본전까지 약 [\d,]+일 · HSKSwap에서 사고 되파는 비용 \$[\d.]+$|^풀 깊이를 읽지 못해/, never: '지금은 펀딩이 0보다 낮아요. 기다려도 비용을 되찾지 못해요.',
+    off: '거래소 주문은 아직 보내지 않아요', start: '미리보기', hire: '헌터에게 맡기기',
+    earn: '$1,000이면 하루 약 $0.30', pay: '$1,000이면 하루 약 $0.60를 내요',
   },
 };
 
@@ -130,11 +126,12 @@ describe('the Arbitrage tab: three strategies, one card each', () => {
         const { page, errors, done } = await arb(size, lang);
         assert.deepEqual(await page.locator('.sx-card').evaluateAll((xs) => xs.map((x) => x.dataset.kind)), ['hunt', 'arb2', 'carry']);
         assert.deepEqual(await page.locator('.sx-card h3').allInnerTexts(), w.names);
-        // each card: a tag, a name, one plain line, a number block, one action, a state line
+        // each card: a tag, a name, a number block, one action, a state line (changed on purpose: owner's copy sweep. no plain line under
+        // the name)
         for (const kind of ['hunt', 'arb2', 'carry']) {
           const c = card(page, kind);
           assert.equal(await c.locator('header .sx-tag').count(), 1, `${kind}: a tag`);
-          assert.ok((await c.locator('header p').innerText()).length > 10, `${kind}: one plain line`);
+          assert.equal(await c.locator('header p').count(), 0, `${kind}: no line under the name`);
           assert.equal(await c.locator('.sx-num').count(), 1, `${kind}: the number`);
           assert.equal(await c.locator('button.sx-go').count(), 1, `${kind}: one action`);
           assert.equal(await c.locator('.sx-state').count(), 1, `${kind}: its state`);
@@ -145,7 +142,9 @@ describe('the Arbitrage tab: three strategies, one card each', () => {
         assert.equal((await hunt.locator('button.sx-go').innerText()).trim(), w.hire);
         assert.equal(await hunt.locator('button.sx-go').isEnabled(), true);
         await openCard(page, 'hunt');
-        assert.match(await hunt.locator('.sx-rec').innerText(), w.noBuys);
+        // changed on purpose: owner's copy sweep. No record line under the action; the card carries the count it would have said.
+        assert.equal(await hunt.locator('.sx-rec').count(), 0);
+        assert.equal(await hunt.getAttribute('data-trades'), '0');
         assert.ok((await hunt.locator('.sx-state').innerText()).trim().length > 5, 'why it waits');
         // 2 and 3: need the exchange, and do not look as if Moa trades there (round 9: with exchange orders off on this
         // server their action is a grey "Preview", not a start)
@@ -163,16 +162,19 @@ describe('the Arbitrage tab: three strategies, one card each', () => {
         assert.equal((await carry.locator('.sx-big').innerText()).trim(), w.earn);
         assert.equal(await carry.locator('.sx-big').getAttribute('data-side'), 'earn');
         assert.equal(await carry.locator('.sx-big').evaluate((el) => el.classList.contains('pos')), false, 'funding to be earned is not money above the stake: neutral ink');
-        await carry.locator('.sx-be').filter({ hasText: /\S/ }).waitFor({ timeout: 30_000 });
-        assert.match((await carry.locator('.sx-be').innerText()).trim(), w.be, 'how many days of funding pay back the pool round trip');
+        // changed on purpose: owner's copy sweep. The break-even days are no longer a line under the figure; they ride on it (none while the
+        // pool's depth is not read).
+        assert.equal(await carry.locator('.sx-be').count(), 0);
+        const be = await carry.locator('.sx-big').getAttribute('data-be');
+        assert.ok(be === null || Number(be) >= 1, `days of funding to pay back the pool round trip: ${be}`);
         assert.equal((await carry.locator('.sx-rates [data-k="now"] dd').innerText()).trim(), '+0.010%');
         assert.equal((await carry.locator('.sx-rates [data-k="day"] dd').innerText()).trim(), '+0.030%');
         assert.equal((await carry.locator('.sx-rates [data-k="year"] dd').innerText()).trim(), '+10.9%');
-        assert.equal((await carry.locator('.sx-range').innerText()).trim(), w.range);
-        assert.match(await carry.locator('.sx-left-out').innerText(), w.leftOut);
-        // under the cards: the gap history with its count, and one funding strip per perpetual
+        // changed on purpose: owner's copy sweep. No range line, no "not counted" line, no count under the gap history.
+        assert.equal(await carry.locator('.sx-range, .sx-left-out').count(), 0);
+        // under the cards: the gap history, and one funding strip per perpetual
         await page.locator('.sx-hist .sx-chart svg').waitFor({ timeout: 10_000 });
-        assert.match(await page.locator('.sx-hist-foot').innerText(), w.records);
+        assert.equal(await page.locator('.sx-hist-foot').count(), 0);
         assert.deepEqual(await page.locator('.sx-fund').evaluateAll((xs) => xs.map((x) => x.dataset.coin)), ['BTC', 'ETH']);
         assert.equal(await page.locator('.sx-fund svg').count(), 2);
         // the layout: one row of three on a desktop, one column on a phone, nothing wider than the window
@@ -196,7 +198,7 @@ const SIZE = { desktop: 1440, phone: 390 };
 
 describe('a narrow tab (the owner’s 1210 window, a phone): three compact rows that open', () => {
   for (const [name, viewport] of [['1210', { width: 1210, height: 935 }], ['390', { width: 390, height: 844 }]]) {
-    test(`${name}, ko: each card is its name, one line, the number now, its state and its action; 더 보기 opens one at a time`, async () => {
+    test(`${name}, ko: each card is its name, the number now, its state and its action; 더 보기 opens one at a time`, async () => {
       const { page, errors, done } = await arb('desktop', 'ko', { viewport, points: SHORT() });
       const kinds = ['hunt', 'arb2', 'carry'];
       const heights = async () => page.locator('.sx-card').evaluateAll((xs) => xs.map((x) => Math.round(x.getBoundingClientRect().height)));
@@ -205,7 +207,7 @@ describe('a narrow tab (the owner’s 1210 window, a phone): three compact rows 
       assert.ok(closed.every((h) => h <= cap), `three compact rows (${closed.join(', ')}px; each was 300–450px)`);
       for (const kind of kinds) {
         const c = card(page, kind);
-        assert.ok(await c.locator('h3').isVisible() && await c.locator('header p').isVisible(), `${kind}: its name and line`);
+        assert.ok(await c.locator('h3').isVisible(), `${kind}: its name`);
         assert.ok(await c.locator('.sx-state').isVisible(), `${kind}: its state`);
         assert.equal(await c.locator('.sx-tog').getAttribute('aria-expanded'), 'false');
         assert.equal(await c.locator('.sx-more, .sx-rates, .sx-trip, .sx-pick').evaluateAll((xs) => xs.filter((x) => x.getClientRects().length).length), 0, `${kind}: its details wait behind 더 보기`);
@@ -256,11 +258,13 @@ describe('the first card: a round trip from the vault, in money', () => {
     for (const usd of [100, 50, 10]) {
       await hunt.locator(`.sx-pick button[data-amount="${usd}"]`).click();
       assert.equal(await hunt.locator('.sx-trip').getAttribute('data-amount'), String(usd));
-      const left = Number(await hunt.locator('.sx-left').getAttribute('data-v')), cost = Number(await hunt.locator('.sx-cost').getAttribute('data-v'));
+      const left = Number(await hunt.locator('.sx-left').getAttribute('data-v')), cost = Number(await hunt.locator('.sx-trip').getAttribute('data-cost'));
       near(left, gross - cost, 1e-12, `$${usd}: what is left is how much cheaper than usual, less the round trip`);
       assert.equal((await hunt.locator('.sx-left').innerText()).trim(), money(left * usd), `$${usd}: the money shown is the share times the amount`);
-      // round 10 (changed on purpose): measured from the pool's usual gap, not from zero
-      assert.match(await hunt.locator('.sx-cost').innerText(), new RegExp(`cheaper than usual by \\${money(gross * usd).slice(1)} − round trip costs \\${money(cost * usd).slice(1)}$`));
+      // round 10 (changed on purpose): measured from the pool's usual gap, not from zero. changed on purpose: owner's copy sweep. The sum
+      // behind the figure is no longer a line under it; it rides on the figure's block.
+      near(Number(await hunt.locator('.sx-trip').getAttribute('data-gross')), gross, 1e-12, `$${usd}: how much cheaper than usual`);
+      assert.equal(await hunt.locator('.sx-cost').count(), 0);
       assert.equal(await hunt.locator('.sx-left').evaluate((el) => el.classList.contains('pos')), false, 'a figure that needs the gap to close is never green');
       // the same engine, run outside the browser on the pool as it is now (a swap in between may move it a hair)
       near(cost, POOL.trips[usd].cost, 2e-4, `$${usd}: the round trip cost`);
@@ -273,15 +277,18 @@ describe('the first card: a round trip from the vault, in money', () => {
     near(net, POOL.vaultNet, 2e-4, 'vaultNet, as spreadRead gives it');
     near(gross, POOL.usualGross, 2e-4, 'how much cheaper than its usual gap the pool is');
     assert.ok(gross < POOL.gross, 'less than the whole gap to the exchange: the pool usually sits 0.3% under it');
-    assert.match(await hunt.locator('.sx-usual').innerText(), /^Usual gap −0\.30% · The pool moved 0 times in 24 h$/);
+    // changed on purpose: owner's copy sweep. The usual gap and the moves are no longer a line on the card; the card carries them.
+    assert.equal(await hunt.locator('.sx-usual').count(), 0);
+    near(Number(await hunt.getAttribute('data-usual')), QUIET_USUAL, 5e-5, 'the usual gap (−0.30%)');
+    assert.equal(await hunt.getAttribute('data-moves'), '0');
     // the second card: per $100 if the other side were sold on the exchange now, from the same spread
     const big = card(page, 'arb2').locator('.sx-big');
     const n100 = Number(await big.getAttribute('data-v'));
     near(n100, POOL.net100, 2e-4, 'the cross-venue net at $100');
     assert.equal((await big.innerText()).trim(), money(n100 * 100));
     assert.equal(await big.evaluate((el) => el.classList.contains('pos')), false, 'needs an exchange sale the vault cannot make: never green');
-    // the block and the age of the pool read stay on the card
-    assert.match(await hunt.locator('.sx-now .rs').innerText(), /^Block \d{2},\d{3},\d{3}\s*·\s*read /);
+    // changed on purpose: owner's copy sweep. No "as of" block line on the card.
+    assert.equal(await hunt.locator('.rs').count(), 0);
     assert.deepEqual(errors, []);
     await done();
   });
@@ -338,7 +345,9 @@ describe('hiring the hunter from its card', () => {
   test('a record with a buy shows that result and asks for no tick; a short record cannot be hired yet', async () => {
     const a = await arb('desktop', 'en', { points: BOUGHT() });
     const hunt = card(a.page, 'hunt');
-    assert.match(await hunt.locator('.sx-rec').innerText(), /^1 buy in 2 d of records · [+−][\d.]+% vs holding$/);
+    // changed on purpose: owner's copy sweep. No record line against holding; the card carries its count of buys.
+    assert.equal(await hunt.locator('.sx-rec').count(), 0);
+    assert.equal(await hunt.getAttribute('data-trades'), '1');
     await hunt.locator('button.sx-go').click();
     await a.page.locator('.modal div.hire').waitFor({ timeout: 10_000 });
     assert.equal(await a.page.locator('.modal .hire-lab').count(), 0, 'a past result to judge it by: no tick');
@@ -353,7 +362,7 @@ describe('hiring the hunter from its card', () => {
     assert.equal((await young.locator('.sx-opens').innerText()).trim(), 'Opens once a day of records is in');
     assert.match(await young.locator('.sx-state').innerText(), /^Collecting records · 2 h so far$/);
     assert.equal(await young.locator('.sx-state').getAttribute('data-state'), 'building');
-    assert.equal(await young.locator('.sx-rec').count(), 0, 'no result line before there is a record to speak of');
+    assert.equal(await young.getAttribute('data-trades'), null, 'no count before there is a record to speak of');
     assert.deepEqual(b.errors, []);
     await b.done();
   });
@@ -366,7 +375,8 @@ describe('the funding card', () => {
     assert.equal((await big.innerText()).trim(), WORDS.en.pay);
     assert.equal(await big.getAttribute('data-side'), 'pay');
     assert.equal(await big.evaluate((el) => el.classList.contains('pos')), false, 'a cost is never green');
-    assert.equal((await card(page, 'carry').locator('.sx-be').innerText()).trim(), WORDS.en.never, 'a negative average never pays back the round trip');
+    // changed on purpose: owner's copy sweep. The break-even is carried by the figure, not said under it.
+    assert.equal(await card(page, 'carry').locator('.sx-big').getAttribute('data-be'), 'never', 'a negative average never pays back the round trip');
     assert.equal((await card(page, 'carry').locator('.sx-rates [data-k="day"] dd').innerText()).trim(), '−0.060%');
     assert.equal((await card(page, 'carry').locator('.sx-rates [data-k="year"] dd').innerText()).trim(), '−21.9%');
     assert.deepEqual(await page.locator('.sx-fund-head span').allInnerTexts(), ['avg +0.010%', 'avg −0.020%']);

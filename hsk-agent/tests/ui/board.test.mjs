@@ -63,8 +63,9 @@ describe('four columns under the chart', () => {
       const ai = await page.locator('.hz-pin .hz-row.ai').boundingBox();
       assert.ok(ai.y + ai.height <= WIDE.height, 'Moa AI is in view');
       assert.ok(ai.y + ai.height <= cols[0].y + 1 && ai.width >= cols[3].x + cols[3].w - cols[0].x - 2, 'over the four columns, across them');
-      // The short-term column carries its warning; a row never spills out of its column.
-      assert.match(await page.locator('.hz-col[data-horizon="short"] .hz-warn').innerText(), lang === 'ko' ? /자주 사고팔아 비용이 커요/ : /Costs add up fast/);
+      // changed on purpose: owner's copy sweep. The short-term column has no tag beside its name; a row never spills
+      // out of its column.
+      assert.equal(await page.locator('.hz-col[data-horizon="short"] .hz-head > :not(b)').count(), 0, 'the column head is its name alone');
       const spill = await page.locator('.hz-col').evaluateAll((xs) => xs.flatMap((col) => { const box = col.getBoundingClientRect(); return [...col.querySelectorAll('.hz-row *, .mix *')].filter((el) => { const r = el.getBoundingClientRect(); return r.width > 0 && (r.right > box.right + 1 || r.left < box.left - 1); }).map((el) => el.className); }));
       assert.deepEqual(spill, [], 'everything stays inside its column');
       // The action never covers the money: on every row the badge ends before the button starts.
@@ -91,12 +92,11 @@ describe('four columns under the chart', () => {
       const [ai, body] = await Promise.all([page.locator('.hz-pin .hz-row.ai').boundingBox(), page.locator('.tdock-body').boundingBox()]);
       assert.ok(ai.y + ai.height <= body.y + body.height, 'Moa AI is in view without scrolling');
       assert.ok(ai.y + ai.height <= a.y + 1, 'over the columns');
-      // The comparison never drops out in the narrow columns: every row with an amount has its short badge.
-      const bare = await page.locator('.hz-grid .hz-row[data-agent]').evaluateAll((xs) => xs.filter((row) => row.querySelector('.hz-money .ct') && !row.querySelector('.hz-money .pf-vs')).map((row) => row.dataset.agent));
-      assert.deepEqual(bare, [], 'no row reads a bare amount');
+      // changed on purpose: owner's copy sweep. A row's money stands alone: no badge beside it.
+      assert.equal(await page.locator('.hz-grid .hz-row .hz-money > :not(.ct)').count(), 0, 'nothing beside a row\'s amount');
       // Narrow columns: the action is on the name's line, and the money under it is not covered or cut.
-      const cut = await page.locator('.hz-row').evaluateAll((xs) => xs.filter((row) => { const b = row.querySelector('.hz-act')?.getBoundingClientRect(), badge = row.querySelector('.hz-money .pf-vs')?.getBoundingClientRect(); return badge && (badge.right > row.getBoundingClientRect().right + 1 || (b && badge.top < b.bottom && badge.right > b.left)); }).map((row) => row.dataset.agent));
-      assert.deepEqual(cut, [], 'no badge runs under a button or out of its row');
+      const cut = await page.locator('.hz-row').evaluateAll((xs) => xs.filter((row) => { const b = row.querySelector('.hz-act')?.getBoundingClientRect(), m = row.querySelector('.hz-money .ct')?.getBoundingClientRect(); return m && (m.right > row.getBoundingClientRect().right + 1 || (b && m.top < b.bottom && m.right > b.left)); }).map((row) => row.dataset.agent));
+      assert.deepEqual(cut, [], 'no amount runs under a button or out of its row');
       assert.ok(await noOverflow(page));
       assert.deepEqual(errors, []);
       await done();
@@ -108,7 +108,8 @@ describe('four columns under the chart', () => {
       const { page, errors, done } = await openAt(PHONE, lang);
       await board(page);
       assert.equal(await page.locator('.hz').getAttribute('data-layout'), 'phone');
-      assert.deepEqual(await page.locator('.hz-tabs button').allInnerTexts(), lang === 'ko' ? HEADS.ko : ['Long term', 'Mid term', 'Short term', 'Mix']);
+      // Round 13: the liquidity strategies are the switch's fifth list on a phone (HSKSwap side, a coin with a pool).
+      assert.deepEqual(await page.locator('.hz-tabs button').allInnerTexts(), lang === 'ko' ? [...HEADS.ko, '유동성'] : ['Long term', 'Mid term', 'Short term', 'Mix', 'Liquidity']);
       assert.equal(await page.locator('.hz-pin .hz-row.ai').count(), 1, 'Moa AI over the switch');
       assert.equal(await page.locator('.hz-row.ai').count(), 1, 'and only there');
       assert.deepEqual((await boxes(page)).map((c) => c.h), ['long'], 'one list open: 장기 first');
@@ -167,7 +168,7 @@ describe('four columns under the chart', () => {
     // A coin the vault cannot trade: signals only, no mix, and a column opens in place (the market has no page for it).
     await pick('SOL');
     await page.locator('.hz-col[data-horizon="long"] .hz-only').first().waitFor({ timeout: 120_000 });
-    assert.equal(await page.locator('.hz .hz-act, .hz-row.ai, .hz-extra').count(), 0, 'nothing to hire, no Moa AI, no pool entries');
+    assert.equal(await page.locator('.hz .hz-act, .hz-row.ai, .hz-extra, .hz-lp').count(), 0, 'nothing to hire, no Moa AI, no pool entries');
     assert.match(await page.locator('.hz-combo').innerText(), /No mix for SOL/);
     const before = await page.locator('.hz-col[data-horizon="long"] .hz-row').count();
     await page.locator('.hz-col[data-horizon="long"] .hz-more').click();
@@ -229,16 +230,16 @@ describe('the recommended mix', () => {
     assert.equal(shown.at(-1), '$100', 'Moa AI before its first decision: its stake, in cash');
     const now = num(await mix.locator('.mix-sum b').innerText());
     assert.equal(now, shown.reduce((s, x) => s + num(x), 0), 'the sum of the amounts on screen');
-    assert.equal(await mix.locator('.mix-put').count(), 0, 'nothing is left out: the figure is on the $1,000 the bar names');
-    assert.equal(await mix.locator('.mix-left').count(), 0);
+    // changed on purpose: owner's copy sweep. One sentence: "$1,000 put in 1 yr ago is now $N", nothing else.
+    assert.equal(Number(await mix.locator('.mix-sum').getAttribute('data-put')), 1000, 'nothing is left out: the figure is on the $1,000 the bar names');
+    assert.match((await mix.locator('.mix-sum').innerText()).replace(/\s+/g, ' '), /^\$1,000 put in 1 yr ago is now \$[\d,]+$/);
     // Each part is its share of what its own row shows: the default's row says what $1,000 would be.
     const row = num(await page.locator('.hz-row[data-agent^="basket-"] .hz-money .ct-v').innerText());
     assert.ok(Math.abs(num(shown[0]) - (want[0][1] / 100) * row) <= 1, `${want[0][1]}% of the default's $${row} is $${num(shown[0])}`);
-    // Holding with the same $1,000, the figure the bar shows.
-    const hold = num(await page.locator('.vn-hold b').innerText());
-    assert.ok(Math.abs(num(await mix.locator('.mix-hold > span:first-child').innerText()) - hold) <= 1);
-    // Green only above what was put in.
-    assert.equal(await mix.locator('.pf-vs.ahead:not(.down)').count() === 1, now > 1000);
+    // changed on purpose: owner's copy sweep. No line about holding and no badge on the mix: the one reference for
+    // the board is the chip beside the period.
+    assert.equal(await mix.locator('.mix-hold, .pf-vs, [data-dd]').count(), 0, 'no holding line, badge or worst drop on the mix');
+    assert.equal(await page.locator('.vn-hold').count(), 1, 'just holding, said once for the board');
     // Another period carries the figure, and the sum still holds.
     await page.locator('.vn-bar .pf-switch button').first().click();
     await page.waitForTimeout(300);
@@ -263,7 +264,8 @@ describe('the recommended mix', () => {
     // The same safety lines as the hire sheet, and that this is a demo. (Changed on purpose, round 9 R4: there is no
     // stop bar on the Trade screen; agents are stopped in My agents.)
     assert.deepEqual(await page.locator('.modal .hire-checks li').allInnerTexts(), ['Never holds more than the budget', 'Stop it any time in My agents', 'Only you can withdraw']);
-    assert.match(await page.locator('.modal .mixs-ask').innerText(), /asks before every trade/);
+    // changed on purpose: owner's copy sweep. No "each one asks before every trade" line: what it does is checked on the hired agents below.
+    assert.equal(await page.locator('.modal .mixs-ask').count(), 0);
     assert.match(await page.locator('.modal .hire-note.demo').innerText(), /demo/i);
     assert.equal(await page.locator('.modal .mixs-seq').count(), 0, 'no wallet is needed in the demo');
     // Another total is cut the same way.
@@ -357,7 +359,9 @@ describe('the CEX side with exchange orders off: strategies first, one honest pr
     await page.locator('.hz-col[data-horizon="swing"] .hz-act').first().click();
     await page.locator('.modal .cs-dex').click();
     await page.waitForSelector('.modal #hire-budget', { timeout: 10_000 });
-    assert.match(await page.locator('.modal .hire-reads').innerText(), /HSKSwap에서, 내 금고 돈으로 거래/);
+    // changed on purpose: owner's copy sweep. The sheet has no "decides from … · trades on …" line; it is the DEX sheet, with its vault promises.
+    assert.equal(await page.locator('.modal .hire-reads').count(), 0);
+    assert.equal(await page.locator('.modal .hire[data-venue="dex"]').count(), 1);
     await page.locator('.modal .btn-text').click();
     await page.locator('.modal').waitFor({ state: 'detached', timeout: 10_000 });
     assert.deepEqual(await hiredNow(page), []);

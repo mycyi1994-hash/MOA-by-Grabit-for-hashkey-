@@ -63,11 +63,11 @@ describe('key flows', () => {
     await done();
   });
 
-  test('the LP studio opens from the entry under the columns', async () => {
+  test('the LP studio opens from the liquidity group under the columns', async () => {
     const { page, errors, done } = await open('desktop');
     await page.waitForSelector('.chart-card', { timeout: 30_000 });
     await page.locator('.segmented.venue button').nth(1).click();
-    await page.locator('.hz-extra [data-entry="lp"]').click({ timeout: 60_000 });
+    await page.locator('.hz-lp [data-act="lp"]').first().click({ timeout: 60_000 });
     await page.waitForSelector('.lps', { timeout: 30_000 });
     assert.deepEqual(errors, []);
     await done();

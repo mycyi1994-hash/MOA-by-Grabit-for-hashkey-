@@ -626,7 +626,9 @@ test('one side-cost function: a DCA buy pays the pool fee, its gap and its impac
   assert.equal(F.gapFree(m).slip, 0);
   assert.equal(F.ASSUMED_USD, 100, 'the costs inside every list are for the hire sheet\'s default budget');
   const { STRINGS } = await import('./i18n.ts');
-  for (const lang of ['ko', 'en'] as const) assert.ok(STRINGS[lang].vnIf('x').includes(`$${F.ASSUMED_USD}`) && STRINGS[lang].amFoot.includes(`$${F.ASSUMED_USD}`), `${lang}: each list names the budget its costs are for`);
+  // changed on purpose: owner's copy sweep. The lists no longer carry a cost footnote; the budget the costs are for is
+  // said once, on the trust page's risks.
+  for (const lang of ['ko', 'en'] as const) assert.ok(STRINGS[lang].trRisk.some((x) => x.includes(`$${F.ASSUMED_USD}`)), `${lang}: the trust page names the budget the costs are for`);
 });
 
 test('"덜 출렁인" needs a clearly smaller worst drop AND a result not far behind holding', async () => {

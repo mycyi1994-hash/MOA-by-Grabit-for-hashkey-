@@ -1,26 +1,27 @@
 // The "Agents" tab under the chart, on either side of the DEX / CEX switch: four columns, no long scroll.
 //   장기 | 중기 | 단기 | 추천 조합
-// Each of the first three is a horizon (agents.ts `horizonOf`): its name, one line on what it means, its first few
-// agents as rows of one shape (mark, name without the coin: the chart over it says which, the money now and how
-// that compares with holding, the action), then
+// Each of the first three is a horizon (agents.ts `horizonOf`): its name, its first few agents as rows of one shape
+// (mark, name without the coin: the chart over it says which, the money now, the action), then
 // "더 보러가기 · N개", which asks the app for the agent market at that horizon and coin. Which agents come first is a rule
 // (horizons.ts), not a ranking. The fourth is Moa's recommended mix (recommend.ts `comboFor`): its parts as a split
-// bar, what the mix would be now, one action.
+// bar, one sentence with what the mix would be now, one action.
 // The sides differ only in the action and in what cannot exist on one of them:
-//   DEX: "맡기기" opens the hire sheet. The spread hunter is a 단기 row that leads to its own tab. One entry under
-//        the columns opens the liquidity studio.
+//   DEX: "맡기기" opens the hire sheet. The spread hunter is a 단기 row that leads to its own tab. Under the columns,
+//        "유동성 공급": the six ready-made liquidity strategies, each opening the liquidity studio with it picked.
 //   CEX: with exchange orders off on this server (production) every action is a grey "미리보기": a short honest page
 //        (cexStart.tsx), nothing that looks like a start. With them on, "시작" opens the start flow, which asks for the
 //        exchange key there, not here. No spread hunter and no liquidity. Two entries under the columns for the
 //        strategies that exist only on an exchange.
-// Over the columns: ONE line, the side's caption and what the badges show together (round 9: the caption and the
-// grey note were two layers). Then Moa AI, in one slot at every size: a row pinned above the columns, never inside
-// one. While it is not deciding on this server it shows its last recorded decision, read-only, or a calm line.
+// Owner's copy sweep: no caption over the columns on the DEX side and no badge beside a row's money; the one
+// reference for the whole board is "BTC 그냥 보유 66만원" beside the period (Dock.tsx). The CEX side keeps its one
+// line, because it changes what a press does there (a preview while exchange orders are off). Then Moa AI, in one
+// slot at every size: a row pinned above the columns, never inside one. While it is not deciding on this server it
+// shows its last recorded decision, read-only, or a calm line.
 // Layout by the panel's own width: four columns side by side; three with the mix as a band under them; on a phone
 // one list at a time behind a four-way switch.
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { agentById, CEX_ONLY, defaultRuleFor, isRunnable, needsLabConfirm, tradesOn, type Agent, type CexOnly, type Venue } from './agents.ts';
-import { agentName, drop, Face } from './AgentCard.tsx';
+import { agentName, Face } from './AgentCard.tsx';
 import { AiBadge, AiLog, useAiFeeds } from './AiPanel.tsx';
 import { aiAgent, COINS as AI_COINS, type AiFeed } from './aiPilot.ts';
 import { startCex } from './cexStart.tsx';
@@ -30,10 +31,11 @@ import type { Lang } from './i18n.ts';
 import { useT } from './i18n.ts';
 import { Icon } from './Icons.tsx';
 import type { Asset } from './intent.ts';
-import { LP_STRATEGIES } from './lpStrategies.ts';
+import { LP_STRATEGIES, type LpStrategy } from './lpStrategies.ts';
+import { LP_COLOR, LpFace } from './LpCards.tsx';
 import { markColor } from './Mark.tsx';
 import { CountTo, Gauge, Reveal, SlidePill } from './motion.tsx';
-import { HoldLine, VsBadge, VsHold, byTier, periodResult, stakeOf, won, type PeriodDays } from './Perf.tsx';
+import { periodResult, stakeOf, won, type PeriodDays } from './Perf.tsx';
 import { comboFor, comboMoney, type ComboPart } from './recommend.ts';
 import { StateBox } from './ui.tsx';
 import { useScoring } from './agentsClient.ts';
@@ -93,7 +95,7 @@ function useDefault(coin: string, list: Agent[] | null): Agent | null {
   return missing ? got : null;
 }
 
-/** One row, the same shape for every agent: the mark, the name, what it would be now with the badge against holding, the action. */
+/** One row, the same shape for every agent: the mark, the name, what it would be now, the action. A row with no result for the period shows its name alone. */
 function Row({ a, period, scope, action, onOpen, feed }: { a: Agent; period: PeriodDays; scope: string; action: ReactNode; onOpen: () => void; /** Moa AI's feed, on its row: the share it holds instead of a past result. */ feed?: AiFeed }) {
   const { t, lang } = useT();
   const r = feed ? undefined : periodResult(a, period);
@@ -117,13 +119,14 @@ function Row({ a, period, scope, action, onOpen, feed }: { a: Agent; period: Per
             {a.live && a.kind === 'position' && !feed && <i className="ar-live" role="img" aria-label={t.frHolding} data-tip={t.frHolding} />}
             {lab && <span className="hz-lab" title={t.tierLabWarn}>{t.tierName.lab}</span>}
           </b>
-          {feed ? (
+          {/* Moa AI before its first decision says nothing under its name (no "no past results" line). */}
+          {feed ? (off || feed.trouble || now !== undefined) && (
             <span className={`hz-money${feed.trouble && !off ? ' warn' : ''}${off ? ' rest' : ''}`}>
               {off ? <em>{last ? t.d1AiLast(`${Math.round(last.target * 100)}%`, aiWhen(last.at, lang)) : t.d1AiRest}</em>
-                : feed.trouble ? t.aiTrouble : now === 0 ? <em>{t.aiZeroRow}</em> : <>{now !== undefined && <CountTo className="end" value={now * 100} from={0} format={(v) => t.hzAiNow(`${Math.round(v)}%`)} />}<em>{t.tkAiNoPast}</em></>}
+                : feed.trouble ? t.aiTrouble : now === 0 ? <em>{t.aiZeroRow}</em> : now !== undefined && <CountTo className="end" value={now * 100} from={0} format={(v) => t.hzAiNow(`${Math.round(v)}%`)} />}
             </span>
-          ) : (
-            <span className="hz-money">{r ? <><CountTo className="end" value={stake * (1 + r.total)} from={stake} format={(v) => won(lang, v)} /><VsHold r={r} short few={a} /></> : <em>{t.pfShort}</em>}</span>
+          ) : r && (
+            <span className="hz-money" data-total={r.total}><CountTo className="end" value={stake * (1 + r.total)} from={stake} format={(v) => won(lang, v)} /></span>
           )}
         </span>
       </button>
@@ -139,13 +142,12 @@ const aiWhen = (ms: number, lang: Lang) => new Date(ms).toLocaleString(lang === 
 /** A row that is still being worked out, in the row's own shape. */
 const SkelRow = () => <li className="hz-row skel-row" aria-hidden><span className="skel hz-sk-face" /><span className="hz-main"><span className="skel hz-sk-a" /><span className="skel hz-sk-b" /></span></li>;
 
-/** The mix as a card: the split bar with its parts, what it would be now beside holding, one action. */
+/** The mix as a card: the split bar with its parts, one sentence with what it would be now, one action. */
 function ComboCard({ parts, period, side, coin, cexOn, onAct }: { parts: ComboPart[] | null; period: PeriodDays; side: Venue; coin: string; cexOn: boolean; onAct: (parts: ComboPart[]) => void }) {
   const { t, lang } = useT();
   if (!parts) return <p className="hz-none">{t.cbNone(coin)}</p>;
   const m = comboMoney(parts, period, lang);
   const name = (p: ComboPart) => p.agent.made?.name ?? t.agNick[p.agent.rule];
-  const noMid = !parts.some((p) => p.role === 'mid');
   return (
     <Reveal className="mix" k={`combo-${side}-${coin}`} dep={period} data-combo={parts.map((p) => `${p.agent.id}:${p.share}`).join(',')}>
       <div className="mix-bar" role="img" aria-label={parts.map((p) => `${name(p)} ${p.share}%`).join(', ')}>
@@ -161,26 +163,52 @@ function ComboCard({ parts, period, side, coin, cexOn, onAct }: { parts: ComboPa
           </li>
         ))}
       </ul>
-      {noMid && <p className="mix-left" data-nomid>{t.cbNoMid(coin)}</p>}
-      <div className="mix-money">
-        {m ? (
-          <>
-            <small>{t.pfIf(t.pfName[period], won(lang, stakeOf(lang)))}</small>
-            <p className="mix-sum">
-              {m.left.length > 0 && <span className="mix-put" data-put={m.put}>{won(lang, m.put)} →</span>}
-              <b data-now={m.now}><CountTo className="end" value={m.now} from={m.put} format={(v) => won(lang, v)} /></b>
-            </p>
-            <p className="mix-hold"><span data-hold={m.hold}>{t.pfHold(won(lang, m.hold))}</span><VsBadge v={m} /></p>
-            {/* The mix's combined worst drop, once team N's comboMoney carries it (N9d: `maxDd`, 0..1); nothing until then. */}
-            {(() => { const dd = (m as { maxDd?: unknown }).maxDd; return typeof dd === 'number' ? <p className="mix-hold" data-dd={dd}>{t.thDd} {drop(dd)}</p> : null; })()}
-            {m.left.length > 0 && <p className="mix-left">{t.cbLeft(m.left.map(name).join(', '), won(lang, m.left.reduce((s, p) => s + stakeOf(lang) * p.share / 100, 0)))}</p>}
-          </>
-        ) : <p className="mix-left">{t.cbNoResult}</p>}
-      </div>
+      {/* One sentence (owner's copy sweep): "1년 전 100만원을 맡겼다면 현재 81만원". A part with no past result is left out
+          of the sum (comboMoney), so the sentence then names what was put into the rest (`put`). */}
+      <p className="mix-sum" data-put={m?.put}>
+        {m ? <>{t.pfIf(t.pfName[period], won(lang, m.put))} <b data-now={m.now}><CountTo className="end" value={m.now} from={m.put} format={(v) => won(lang, v)} /></b></> : t.cbNoResult}
+      </p>
       {side === 'cex' && !cexOn
         ? <button className="b-secondary b-block mix-go" data-preview onClick={() => onAct(parts)}>{t.d1Preview}</button>
         : <button className="b-primary b-block mix-go" onClick={() => onAct(parts)}>{side === 'cex' ? t.cbStart : t.cbHire}</button>}
     </Reveal>
+  );
+}
+
+/** Narrower than a phone-and-a-bit: there the liquidity group is the switch's fifth list, not a block under it. */
+const LP_TAB_UNDER = 520;
+function useNarrow(ref: React.RefObject<HTMLDivElement | null>): boolean {
+  const [narrow, setNarrow] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const read = () => setNarrow(el.clientWidth > 0 && el.clientWidth < LP_TAB_UNDER);
+    read();
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return narrow;
+}
+
+/** The liquidity group under the columns (HSKSwap side): the six ready-made strategies as rows of the board's shape. */
+function LpGroup({ coin, onLp, tabbed, hidden }: { coin: string; onLp: (s: LpStrategy) => void; tabbed: boolean; hidden: boolean }) {
+  const { t } = useT();
+  return (
+    <section className={`hz-lp${tabbed ? ' tabbed' : ''}`} data-only="dex" aria-label={t.lpbBoard} hidden={hidden}>
+      <header className="hz-lp-head"><b title={t.hzLpSub}>{t.lpbBoard}</b></header>
+      <ul className="hz-lp-grid">
+        {LP_STRATEGIES.map((s) => (
+          <li key={s.id} className="hz-row hz-lp-row" data-lp={s.id} style={{ '--fam': LP_COLOR } as CSSProperties}>
+            <button className="hz-open" tabIndex={-1} onClick={() => onLp(s)}>
+              <LpFace s={s} base={coin} size="md" />
+              <span className="hz-main"><b><span className="hz-name">{t.lpsStrat[s.id][0]}</span></b><span className="hz-money"><em>{t.lpsStrat[s.id][1]}</em></span></span>
+            </button>
+            <button className="b-primary b-sm hz-act" data-act="lp" onClick={() => onLp(s)}>{t.lpbStart}</button>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -191,13 +219,14 @@ export default function HorizonBoard({ side, coin, chart, list, failed, period, 
   list: Agent[] | null; failed: boolean; period: PeriodDays; onRetry?: () => void;
   /** Open an agent's backtest here; hire one (the DEX side's action). */
   onOpen: (a: Agent) => void; onHire: (a: Agent) => void;
-  /** The tab the spread hunter lives in, and the liquidity studio. Missing where the coin has no pool. */
-  onSpread?: () => void; onLp?: () => void;
+  /** The tab the spread hunter lives in, and the liquidity studio with a ready-made strategy picked. Missing where the coin has no pool. */
+  onSpread?: () => void; onLp?: (s: LpStrategy) => void;
 }) {
   const { t } = useT();
   const scoring = useScoring();
   const links = useContext(Links);
   const [ref, layout] = useLayout();
+  const narrow = useNarrow(ref);
   // The server's switch for exchange orders: off (or not read yet) makes every CEX action a preview.
   const cexOn = useCexOn();
   const pool = (AI_COINS as string[]).includes(coin);
@@ -212,7 +241,12 @@ export default function HorizonBoard({ side, coin, chart, list, failed, period, 
   const combo = useMemo(() => (list ? comboFor(all, coin, ai) : null), [list, all, coin, ai]);
   // Moa AI has one slot at every size: pinned over the columns (and over the phone's switch).
   const pinned = ai;
-  const [tab, setTab] = useState<Horizon | 'combo'>('long');
+  const [picked, setTab] = useState<Horizon | 'combo' | 'lp'>('long');
+  // The liquidity group: on the HSKSwap side of a coin with a pool. On a phone it is the switch's fifth list (the
+  // panel stays one screen tall); on a wider panel in the phone layout (1210 with Moa open) it stays under the list.
+  const lpOn = pool && !failed && side === 'dex' && !!onLp;
+  const lpTab = lpOn && layout === 'phone' && narrow;
+  const tab = picked === 'lp' && !lpTab ? 'long' : picked;
   // A coin the vault cannot trade has no page in the market: its columns open in place instead.
   const [openHere, setOpenHere] = useState<Horizon[]>([]);
   useEffect(() => setOpenHere([]), [coin, side]);
@@ -227,15 +261,13 @@ export default function HorizonBoard({ side, coin, chart, list, failed, period, 
   };
   const rowOf = (a: Agent) => <Row key={a.id} a={a} period={period} scope={`dock-${chart}-${side}`} feed={a.ai && feed ? feed : undefined} action={actionOf(a)} onOpen={() => (a.ai ? setLog((v) => !v) : onOpen(a))} />;
 
-  // The rows on screen, column by column: what the line over them speaks about.
+  // The rows on screen, column by column.
   const shown = (h: Horizon): { rows: Agent[]; rest: number } => {
     const mine = cols[h].filter((a) => a !== pinned);
     const room = ROWS[layout] - (h === 'short' && hunter ? 1 : 0);
     const rows = openHere.includes(h) ? mine : mine.slice(0, room);
     return { rows, rest: mine.length - rows.length };
   };
-  const seen = HORIZONS.flatMap((h) => shown(h).rows).filter((a) => !a.ai);
-  const tiers = useMemo(() => byTier(all), [all]);
 
   const column = (h: Horizon) => {
     const { rows, rest } = shown(h);
@@ -244,7 +276,6 @@ export default function HorizonBoard({ side, coin, chart, list, failed, period, 
       <section key={h} className="hz-col" data-horizon={h} aria-label={t.hz[h]} hidden={layout === 'phone' && tab !== h}>
         <header className="hz-head">
           <b>{t.hz[h]}</b>
-          {h === 'short' && <span className="hz-warn">{t.hzCost}</span>}
         </header>
         <ol className="hz-list">
           {!list && !failed && Array.from({ length: ROWS[layout] }, (_, i) => <SkelRow key={i} />)}
@@ -254,7 +285,7 @@ export default function HorizonBoard({ side, coin, chart, list, failed, period, 
             <li className="hz-row" data-agent={`spread-${coin}`} data-venue="dex" style={{ '--fam': markColor('spread') } as CSSProperties}>
               <button className="hz-open" onClick={onSpread}>
                 <Face rule="spread" base={coin} size="md" />
-                <span className="hz-main"><b><span className="hz-name">{t.agNick.spread}</span></b><span className="hz-money"><em>{t.hzHunterSub}</em></span></span>
+                <span className="hz-main"><b><span className="hz-name">{t.agNick.spread}</span></b></span>
               </button>
               <button className="b-secondary b-sm hz-act" onClick={onSpread}>{t.hzSee}</button>
             </li>
@@ -272,39 +303,38 @@ export default function HorizonBoard({ side, coin, chart, list, failed, period, 
   return (
     <div className="hz" ref={ref} data-layout={layout} data-side={side}>
       {failed && <StateBox compact title={t.errAgents} text={t.agFailed} retry={t.retry} onRetry={onRetry} />}
-      {/* One line: where this side trades, then how to read the badges under it and why Moa starts with its default. */}
-      <p className="tk-line">
-        <span className="vn-line" data-trading={side === 'cex' && cexOn ? 'on' : undefined}>{side === 'dex' ? t.d1LineDex : cexOn ? t.vnLineCexOn : t.vnLine.cex}</span>
-        {list && !failed && <> <HoldLine groups={tiers} seen={seen} period={period} className="hz-line" inline /></>}
-      </p>
+      {/* The exchange side's one line: there it changes what a press does. The DEX side needs none. */}
+      {side === 'cex' && <p className="tk-line"><span className="vn-line" data-trading={cexOn ? 'on' : undefined}>{cexOn ? t.vnLineCexOn : t.vnLine.cex}</span></p>}
       {pinned && <ol className="hz-list hz-pin">{rowOf(pinned)}</ol>}
       {/* A freshly started server is still scoring: said in words over the skeletons (agentsClient.ts), never scored here. */}
       {!list && !failed && scoring && <p className="hz-scoring" role="status">{t.s10Scoring}</p>}
       {log && feed && <div className="hz-log"><AiLog f={feed} onClose={() => setLog(false)} /></div>}
       {layout === 'phone' && (
-        <div className="hz-tabs" role="group" aria-label={t.hzPick}>
+        <div className={`hz-tabs${lpTab ? ' five' : ''}`} role="group" aria-label={t.hzPick}>
           <SlidePill dep={tab} />
-          {([...HORIZONS, 'combo'] as const).map((k) => <button key={k} className={tab === k ? 'on' : ''} aria-pressed={tab === k} onClick={() => setTab(k)}>{k === 'combo' ? t.cbTab : t.hz[k]}</button>)}
+          {([...HORIZONS, 'combo', ...(lpTab ? ['lp'] as const : [])] as const).map((k) => <button key={k} data-tab={k} className={tab === k ? 'on' : ''} aria-pressed={tab === k} onClick={() => setTab(k)}>{k === 'combo' ? t.cbTab : k === 'lp' ? t.lpbTab : t.hz[k]}</button>)}
         </div>
       )}
       {!failed && (
         <div className="hz-grid">
           {HORIZONS.map(column)}
           <section className="hz-col hz-combo" data-horizon="combo" aria-label={t.cbTitle} hidden={layout === 'phone' && tab !== 'combo'}>
-            <header className="hz-head"><b>{t.cbTitle}</b><small>{t.cbSub}</small></header>
+            <header className="hz-head"><b>{t.cbTitle}</b></header>
             {list ? <ComboCard parts={combo} period={period} side={side} coin={coin} cexOn={cexOn} onAct={(parts) => (side === 'cex' ? startCex({ kind: 'combo', parts }) : links.combo(parts))} /> : <div className="mix skel-row" aria-hidden><span className="skel hz-sk-a" /><span className="skel hz-sk-b" /><span className="skel hz-sk-a" /></div>}
           </section>
         </div>
       )}
-      {/* What exists on this side only: one quiet strip under the columns. */}
-      {pool && !failed && (side === 'cex' || onLp) && (
+      {/* What exists on this side only: on the exchange side one quiet strip under the columns. */}
+      {pool && !failed && side === 'cex' && (
         <div className="hz-extra" data-only={side}>
           <span className="hz-extra-h">{t.hzOnly[side]}</span>
-          {side === 'dex'
-            ? <button className="hz-entry" data-entry="lp" onClick={onLp}><b>{t.hzLp(LP_STRATEGIES.length)}</b><small>{t.hzLpSub}</small><Icon name="chevron" size={14} /></button>
-            : CEX_ONLY.map((k: CexOnly) => <button key={k} className="hz-entry" data-entry={k} onClick={() => startCex({ kind: k, asset: coin as Asset })}><b>{t.hzCexOnly[k][0]}</b><small>{t.hzCexOnly[k][1]}</small><Icon name="chevron" size={14} /></button>)}
+          {CEX_ONLY.map((k: CexOnly) => <button key={k} className="hz-entry" data-entry={k} onClick={() => startCex({ kind: k, asset: coin as Asset })}><b>{t.hzCexOnly[k][0]}</b><small>{t.hzCexOnly[k][1]}</small><Icon name="chevron" size={14} /></button>)}
         </div>
       )}
+      {/* On the HSKSwap side the six liquidity strategies are a group of the board: rows in the board's shape (mark,
+          name, one line, "시작"), in a compact grid under the columns; on a phone, the switch's fifth list (one screen
+          stays one screen). Each opens the studio with that strategy picked (LpCards.tsx). */}
+      {lpOn && onLp && <LpGroup coin={coin} onLp={onLp} tabbed={lpTab} hidden={lpTab && tab !== 'lp'} />}
     </div>
   );
 }

@@ -68,7 +68,6 @@ export function MineEmpty({ why, vault, host, onReloadVault }: {
               {host && <button className={start === null ? 'b-primary md-browse' : 'b-secondary md-browse'} onClick={host.onList}>{t.mdBrowse}</button>}
             </>}
           </div>
-          {start && !login && <small className="md-empty-hint">{t.mdStartHint(start.base)}</small>}
         </div>
       </div>
     </div>

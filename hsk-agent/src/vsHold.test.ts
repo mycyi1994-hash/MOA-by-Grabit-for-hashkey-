@@ -48,19 +48,11 @@ test('the line over a list follows its badges', () => {
   assert.equal(lineKind([ahead, less, ahead, less]), 'better');
 });
 
-test('the line says the period on screen, then the whole record, with its real length', async () => {
+// changed on purpose: owner's copy sweep. The line over the lists (pfLine) is gone from every screen, so its wording
+// is no longer checked; the one rule about Korean words stays.
+test('the vault is 금고 everywhere in Korean', async () => {
   const { STRINGS } = await import('./i18n.ts');
-  const ko = STRINGS.ko, en = STRINGS.en;
-  assert.equal(ko.pfLine('lost', ko.pfLong[365], ko.pfSpan(3, 0), false, false), '1년은 대부분 보유보다 덜 잃었지만, 3년 내내 확실히 이긴 건 없었어요. 그래서 Moa 기본값으로 시작해요.');
-  assert.equal(ko.pfLine('none', ko.pfLong[1095], ko.pfSpan(3, 0), true, false), '3년은 보유가 더 나았어요. 그래서 Moa 기본값으로 시작해요.');
-  assert.equal(ko.pfLine('won', ko.pfLong[1095], ko.pfSpan(3, 0), true, false), '3년은 대부분 보유보다 더 벌었지만, 운일 수도 있어요. 그래서 Moa 기본값으로 시작해요.');
-  // A coin with a short record (HSK): the line names the record's real length, never "3 years".
-  const hsk = ko.pfLine('lost', ko.pfLong[365], ko.pfSpan(1, 10), false, true);
-  assert.match(hsk, /기록이 1년 10개월뿐/);
-  assert.doesNotMatch(hsk, /3년/);
-  assert.match(ko.pfLine('nodata', ko.pfLong[1095], ko.pfSpan(1, 10), true, true), /^기록이 1년 10개월뿐이라 3년 결과는 아직 없어요\.$/);
-  assert.equal(en.pfLine('lost', en.pfLong[365], en.pfSpan(3, 0), false, false), 'Over the last year most lost less than holding, but none clearly beat it over the full 3 years. So Moa starts you with its default.');
-  assert.equal(en.pfSpan(1, 10), '1 year 10 months');
+  const ko = STRINGS.ko;
   // The owner says 금고 for the vault, everywhere in Korean.
   assert.doesNotMatch(JSON.stringify(ko, (_k, v) => (typeof v === 'function' ? String(v) : v)), /볼트/);
 });

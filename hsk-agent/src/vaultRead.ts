@@ -207,5 +207,3 @@ export async function listVaults(): Promise<VaultListing[]> {
   return lists.flat().sort((a, b) => b.at - a.at);
 }
 
-/** The public, read-only address of a vault in this app. */
-export const vaultLink = (v: string) => `${window.location.origin}${window.location.pathname}?vault=${v}`;

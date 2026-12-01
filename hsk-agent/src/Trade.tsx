@@ -1312,9 +1312,11 @@ export default function Trade({ quotes, show, onContext, onAsk, onHire, onBuild,
   // A trade to open the chart at wins over an older request to show a backtest.
   const at = focus && focus.n > focused ? focus : null;
   const freshSide = fresh ? sideOf(fresh, show?.venue) : null;
-  const [venue, setVenue] = useState<Venue>(() => (at ? 'dex' : freshSide ?? stored(VENUE_KEY, ['dex', 'cex'] as const, 'dex')));
+  // Arriving with the liquidity studio open (a strategy's "Start" in the agent market): its side and coin from the first frame.
+  const lpAt = lp?.plan?.asset;
+  const [venue, setVenue] = useState<Venue>(() => (at || lpAt ? 'dex' : freshSide ?? stored(VENUE_KEY, ['dex', 'cex'] as const, 'dex')));
   const pickVenue = (v: Venue) => { setVenue(v); save(VENUE_KEY, v); };
-  const [asset, setAsset] = useState<Asset>(at ? at.asset : fresh && (ASSETS as readonly string[]).includes(fresh.base) ? fresh.base as Asset : 'BTC');
+  const [asset, setAsset] = useState<Asset>(at ? at.asset : lpAt ?? (fresh && (ASSETS as readonly string[]).includes(fresh.base) ? fresh.base as Asset : 'BTC'));
   const [fillsOn, setFillsOn] = useState(() => { try { return localStorage.getItem(FILLS_KEY) !== 'off'; } catch { return true; } });
   const toggleFills = () => setFillsOn((v) => { save(FILLS_KEY, v ? 'off' : 'on'); return !v; });
   const [market, setMarketState] = useState<cex.Market>(() => { try { return (freshSide === 'cex' ? fresh?.market : undefined) ?? cex.marketBySymbol(localStorage.getItem('moa.market') ?? ''); } catch { return cex.DEFAULT_MARKET; } });

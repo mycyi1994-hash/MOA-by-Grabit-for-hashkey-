@@ -5,7 +5,7 @@
 //  - every screen has an address (#market, #mine, #build, #trade): Back and Forward move between them, a reload lands on
 //    the one that was open, ?vault= still opens a vault, and the sidebar's vault opens the real vault when logged out;
 //  - the market's 자세히 → ✕ comes back to the market with its tab, filter and scroll;
-//  - the hire sheet does not hire on an empty or zero budget, says why, and says the budget in won;
+//  - the hire sheet does not hire on an empty or zero budget and says why;
 //  - pause, resume and new amounts each say so in a toast; the phone's More sheet; logging in without a wallet;
 //    the builder's saved agents can be hired (the save button no longer narrates where it is stored).
 import { after, describe, test } from 'node:test';
@@ -197,12 +197,13 @@ describe('the market and back', () => {
 });
 
 describe('the hire sheet budget', () => {
-  test('an empty field, 0 or too much does not hire and says why; the budget is said in won', async () => {
+  test('an empty field, 0 or too much does not hire and says why', async () => {
     const { page, errors, done } = await openAt(OWNER_SIZE);
     await firstHire(page).click({ timeout: 120_000 });
     await page.waitForSelector('.modal #hire-budget', { timeout: 10_000 });
     const hire = page.locator('.modal .btn-primary.hire');
-    assert.equal(await page.locator('.modal .hire-won').innerText(), '≈ 14만원', '$100 in won');
+    // changed on purpose: owner's copy sweep. No "≈ 14만원" beside the budget: the field is in dollars and says so.
+    assert.equal(await page.locator('.modal .hire-won').count(), 0);
     for (const [typed, words] of [['', '$1 이상 넣어 주세요'], ['0', '$1 이상 넣어 주세요'], ['99999999', '$1,000,000 이하로 넣어 주세요']]) {
       await page.fill('#hire-budget', typed);
       await page.waitForFunction(() => document.querySelector('.modal .btn-primary.hire')?.disabled, null, { timeout: 5_000 }).catch(async () => assert.fail(`"${typed}": 맡기기 waits (field "${await page.inputValue('#hire-budget')}", said ${JSON.stringify(await page.locator('.modal .hire-bad').allInnerTexts())}, sheet ${await page.locator('.modal-head').innerText()})`));
@@ -215,7 +216,6 @@ describe('the hire sheet budget', () => {
     }
     await page.fill('#hire-budget', '50');
     assert.equal(await page.locator('.modal .hire-bad').count(), 0);
-    assert.equal(await page.locator('.modal .hire-won').innerText(), '≈ 7만원');
     await page.waitForFunction(() => !document.querySelector('.modal .btn-primary.hire')?.disabled, null, { timeout: 5_000 });
     await hire.click();
     await page.waitForSelector('.modal', { state: 'detached', timeout: 10_000 });

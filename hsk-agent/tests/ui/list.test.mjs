@@ -1,6 +1,6 @@
-// The rows under the chart (the three horizon columns, src/Horizons.tsx). One line and the badges under it agree,
-// a badge is the difference of the two amounts on screen, names are whole on a desktop and a phone, and no agent is
-// marked "recommended" (the only recommendation is the mix, in its own column).
+// The rows under the chart (the three horizon columns, src/Horizons.tsx). Each amount is the stake grown by the
+// agent's own result for the period, names are whole on a desktop and a phone, and no agent is marked "recommended"
+// (the only recommendation is the mix, in its own column).
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { aiOn, close, firstRow, go, open, settled } from './helpers.mjs';
@@ -8,22 +8,24 @@ import { aiOn, close, firstRow, go, open, settled } from './helpers.mjs';
 after(close);
 
 const digits = (s) => Number(s.replace(/[^\d]/g, ''));
-/** The rows under the chart (amount, badge text and classes) and what just holding would be, said once in the bar. */
+/** The rows under the chart (amount and the period's result it is drawn from) and what just holding would be, said once in the bar. */
 const readLists = (page) => page.evaluate(() => [{
   hold: document.querySelector('.vn-hold b')?.textContent ?? '',
+  holdR: Number(document.querySelector('.vn-hold')?.getAttribute('data-hold')),
   rows: [...document.querySelectorAll('.hz-col .hz-row[data-agent]')].filter((li) => li.querySelector('.hz-money .ct') && !li.classList.contains('ai')).map((li) => ({
     name: li.querySelector('.hz-name')?.textContent ?? '',
     amount: li.querySelector('.hz-money .ct-v')?.textContent ?? '',
-    // Round 10: a result on very few trades reads "거래 2번뿐" in grey; the comparison it stands for rides on the badge
-    // (data-vs, data-cls) and is checked like any other.
-    badge: li.querySelector('.pf-vs')?.dataset.vs ?? li.querySelector('.pf-vs')?.textContent ?? '',
-    cls: li.querySelector('.pf-vs')?.dataset.cls ?? li.querySelector('.pf-vs')?.className ?? '',
+    total: Number(li.querySelector('.hz-money')?.getAttribute('data-total')),
+    extra: li.querySelectorAll('.hz-money > :not(.ct)').length,
   })),
 }]);
 
 describe('the list under the chart', () => {
   for (const [lang, stake] of [['en', 1000], ['ko', 100]]) {
-    test(`${lang}: a badge is the difference of the two amounts on screen, and the line agrees with the badges, for every period`, async () => {
+    // changed on purpose: owner's copy sweep. The badges against holding and the line over the list are gone; what
+    // they guarded is kept: every amount on screen is the stake grown by the agent's own result for the period, and
+    // the one "just holding" chip is the stake grown by holding.
+    test(`${lang}: every amount is the stake grown by its own result, and the holding chip by holding's, for every period`, async () => {
       const { page, errors, done } = await open('desktop', '', { 'moa.lang': lang });
       await firstRow(page);
       for (let p = 0; p < 3; p++) {
@@ -32,32 +34,16 @@ describe('the list under the chart', () => {
         await settled(page);   // the amounts have finished travelling to the new period
         const lists = await readLists(page);
         assert.ok(lists.length >= 1 && lists[0].rows.length >= 1, 'the list is there');
-        let seen = 0, ahead = 0;
         for (const l of lists) {
-          const hold = digits(l.hold);
+          assert.ok(Number.isFinite(l.holdR), 'the holding chip carries the result it shows');
+          assert.equal(digits(l.hold), Math.round(stake * (1 + l.holdR)), `holding: ${l.hold} is the stake grown by ${l.holdR}`);
           for (const r of l.rows) {
-            if (!r.badge) continue;   // no result for this period
-            seen++;
-            const mine = digits(r.amount);
-            if (/\bahead\b/.test(r.cls)) ahead++;
-            if (/\beven\b/.test(r.cls)) continue;
-            assert.equal(digits(r.badge), Math.abs(mine - hold), `${r.name}: ${r.amount} against ${l.hold} reads "${r.badge}"`);
-            assert.equal(/\bahead\b/.test(r.cls), mine > hold, `${r.name}: ahead only when its amount is the larger`);
-            // Green is for an agent whose amount on screen is above what was put in; ahead of holding at or under it is grey.
-            assert.equal(/\bdown\b/.test(r.cls), mine > hold && mine <= stake, `${r.name}: grey when ahead but not above what was put in`);
+            assert.ok(Number.isFinite(r.total), `${r.name}: the row carries its result`);
+            assert.equal(digits(r.amount), Math.round(stake * (1 + r.total)), `${r.name}: ${r.amount} is the stake grown by ${r.total}`);
+            assert.equal(r.extra, 0, `${r.name}: nothing beside the amount`);
           }
         }
-        // The line over the list: present while no agent earned "ahead", and in step with the badges under it.
-        const line = page.locator('.hz .hz-line[data-kind]');
-        const kind = await line.count() ? await line.getAttribute('data-kind') : null;   // no line once an agent earns "ahead"
-        if (kind === 'none') assert.equal(ahead, 0, 'the line says none did better: no ahead badge under it');
-        if (kind === 'lost' || kind === 'won' || kind === 'better') assert.ok(ahead * 2 > seen, 'the line says most did better: most badges are ahead');
-        // "Lost less" sits over grey badges, "made more" over green ones.
-        const grey = lists.flatMap((l) => l.rows).filter((r) => /\bdown\b/.test(r.cls)).length;
-        if (kind === 'lost') assert.ok(grey * 3 >= ahead * 2, 'the line says most lost less: most ahead badges are grey');
-        if (kind === 'won') assert.ok(grey * 3 <= ahead, 'the line says most made more: most ahead badges are green');
-        if (kind === 'some') assert.ok(ahead > 0 && ahead * 2 <= seen);
-        if (kind === 'nodata') assert.equal(seen, 0);
+        assert.equal(await page.locator('.hz .pf-vs, .hz .hz-line').count(), 0, 'no badge and no line over the list');
       }
       assert.deepEqual(errors, []);
       await done();
@@ -89,9 +75,11 @@ describe('the list under the chart', () => {
         await firstRow(page);
         await page.locator('.hz-row.ai').waitFor({ timeout: 30_000 });
         // On a phone one list shows at a time: each is opened and read.
-        const lists = size === 'phone' ? await page.locator('.hz-tabs button').count() - 1 : 1;
+        // Every list but the mix (round 13: the liquidity strategies are a fifth list on a phone, after the mix).
+        const tabs = page.locator('.hz-tabs button:not([data-tab="combo"])');
+        const lists = size === 'phone' ? await tabs.count() : 1;
         for (let i = 0; i < lists; i++) {
-          if (size === 'phone') await page.locator('.hz-tabs button').nth(i).click();
+          if (size === 'phone') await tabs.nth(i).click();
           const cut = await page.evaluate(() => [...document.querySelectorAll('.hz-row .hz-name, .hz-row .hz-money em, .hz-head b, .hz-head small')]
             .filter((el) => el.getClientRects().length && (el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1)).map((el) => el.textContent));
           assert.deepEqual(cut, [], 'nothing is cut');
@@ -120,7 +108,8 @@ describe('the list under the chart', () => {
     const text = await ai.innerText();
     assert.match(text, /Moa AI/);
     assert.match(await ai.locator('.hz-name').getAttribute('title'), /every 4 hours/);
-    assert.match(text, /no past results/);
+    // changed on purpose: owner's copy sweep. The row says the share it holds and nothing about a past it has not got.
+    assert.doesNotMatch(text, /no past results/);
     assert.match(text, /25%/);
     assert.equal(await ai.locator('.pf-vs.ahead, .pf-vs.behind').count(), 0, 'no result against holding: it has none');
     await ai.locator('.hz-act').click();

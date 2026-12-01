@@ -4,7 +4,7 @@
 import type { PoolDetail } from './dex.ts';
 import { EXPLORER } from './dex.ts';
 import { useT } from './i18n.ts';
-import { agoOf, QUIET_SWAPS, usdAmount, usdPrice } from './swapText.ts';
+import { agoOf, usdAmount, usdPrice } from './swapText.ts';
 
 /** The most rows shown: the pool's day rarely has more, and the tab stays one screen. */
 const SHOWN = 20;
@@ -33,7 +33,6 @@ export default function RecentSwaps({ detail }: { detail: PoolDetail | null }) {
           );
         })}
       </ol>
-      {n < QUIET_SWAPS && <p className="swp-note" data-quiet={n}>{t.d1SwQuiet(n)}</p>}
     </div>
   );
 }

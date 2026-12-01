@@ -458,7 +458,8 @@ describe('in the app, with the server’s switch on', () => {
       // the ordinary hire sheet, in its exchange mode
       await page.waitForSelector('.modal .hire[data-venue="cex"] #hire-budget', { timeout: 10_000 });
       assert.match(await text(page, '.modal h2'), /BTC 든든 바구니/);
-      assert.match(await text(page, '.modal .hire-reads'), /HashKey 거래소에서 거래, 내 거래소 계정으로/);
+      // changed on purpose: owner's copy sweep. No "trades on …" line: the sheet's exchange box says where it trades.
+      assert.equal(await page.locator('.modal .hire-reads').count(), 0);
       assert.doesNotMatch(await text(page, '.modal div.hire'), /금고|HSKSwap/, 'no vault line in it');
       await page.waitForFunction(() => /한도/.test(document.querySelector('.modal .hire-cex')?.textContent ?? ''), null, { timeout: 10_000 });
       const note = await text(page, '.modal .hire-cex');

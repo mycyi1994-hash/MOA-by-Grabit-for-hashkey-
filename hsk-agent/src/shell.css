@@ -23,7 +23,6 @@ button.vault-mini.active { background: var(--select); }
 .more-ic { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 10px; background: var(--fill); color: var(--ink-2); }
 .more-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 .more-text b { font-size: 15px; font-weight: 600; color: var(--ink-title); }
-.more-text small { font-size: 12.5px; color: var(--ink-3); }
 .more-lang { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 4px 4px 0; font-size: 14px; font-weight: 600; color: var(--ink-2); }
 .more-lang > span:first-child { display: inline-flex; align-items: center; gap: 8px; }
 .more-lang .seg button { height: 32px; padding: 0 14px; font-size: 13.5px; }
@@ -39,7 +38,6 @@ button.vault-mini.active { background: var(--select); }
 
 /* ---------- the hire sheet's amounts: what was typed is checked where it was typed ---------- */
 .hire .field > span:first-child { display: inline-flex; align-items: baseline; gap: 8px; }
-.hire-won { font-size: 12.5px; font-weight: 500; color: var(--ink-3); }
 .hire-bad { display: block; margin-top: 4px; font-size: 12.5px; font-weight: 600; color: var(--warn); }
 .hire-over { display: block; margin-top: 4px; font-size: 12.5px; line-height: 17px; color: var(--ink-2); word-break: keep-all; }
 .stepper.bad { border-color: var(--warn); box-shadow: 0 0 0 1px var(--warn) inset; }

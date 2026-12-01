@@ -11,7 +11,6 @@
 import { JournalBox } from './Journal.tsx';
 import type { Journal } from './journal.ts';
 import { AiBadge, sigName } from './AiPanel.tsx';
-import { AiAlso } from './AiRow.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { Quote } from './market.ts';
 import { STRINGS, useT, type Strings } from './i18n.ts';
@@ -844,15 +843,13 @@ export default function MoaFeed({ lp, onLp, quotes, vault, inject, context, agen
                   <button className={n.agent.a.runnable ? 'btn' : 'btn-primary'} onClick={() => onShow(n.agent!.a)}>{t.acBacktest}</button>
                   {n.agent.a.runnable && <button className={needsLabConfirm(n.agent.a) ? 'btn' : 'btn-primary'} onClick={() => onHire({ kind: 'agent', agent: n.agent!.a })}>{t.acHire}</button>}
                 </div>
-                {/* A pick stays the default; the coin's Moa AI is only mentioned. */}
-                {n.agent.rec && <AiAlso coin={n.agent.a.base} onOpen={() => onGoto('agents')} />}
               </>} />
             )}
             {n.list && (
               <div className="rowlist">
                 {n.list.agents.map((a) => (
                   <button key={a.id} className="rowlist-row" onClick={() => { push({ role: 'you', text: agentName(t, a), follow: [] }); agentNote(a, explainAgent(t, a)); }}>
-                    <span className="rowlist-name"><b>{agentName(t, a)}</b><small>{t.agLine[a.rule]}</small></span>
+                    <span className="rowlist-name"><b>{agentName(t, a)}</b></span>
                     <span className="rowlist-v">{drop(a.maxDd)}</span>
                   </button>
                 ))}

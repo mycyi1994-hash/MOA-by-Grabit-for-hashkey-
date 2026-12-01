@@ -84,7 +84,8 @@ describe('the market: two rows of controls at most', () => {
 });
 
 describe('the ranking of shared agents', () => {
-  test('1210 wide: two columns; each example wears its family mark and its worst drop; no zero is printed', async () => {
+  // changed on purpose: owner's copy sweep. No worst drop under each example and no line about the examples.
+  test('1210 wide: two columns; each example wears its family mark; no zero is printed', async () => {
     const { page, errors, done } = await at({ width: 1210, height: 935 });
     await nav(page, '에이전트 마켓');
     await page.locator('.mp-tabs [data-tab="people"]').click();
@@ -93,9 +94,9 @@ describe('the ranking of shared agents', () => {
     assert.equal(new Set(xs).size, 2, `two columns: ${xs}`);
     const marks = await page.locator('.rk-list[data-sort] .rk-row').evaluateAll((els) => els.map((el) => el.dataset.mark));
     assert.ok(marks.every((m) => m && m !== 'made'), `family marks: ${marks}`);
-    assert.equal(await page.locator('.rk-row .rk-drop').count(), xs.length);
+    assert.equal(await page.locator('.rk-row .rk-drop').count(), 0);
     assert.equal(await page.locator('.rk .like b, .rk .rk-hires').count(), 0);
-    assert.match(await page.locator('.rk .mp-sub').innerText(), /지금은 Moa 팀 예시만 있어요/);
+    assert.equal(await page.locator('.rk .mp-sub').count(), 0);
     assert.deepEqual(errors, []);
     await done();
   });

@@ -1,7 +1,8 @@
 // Agent market: three tabs under one heading, all in the same card and the same words.
-//  1. Recommended: where Moa starts a first-timer. The coin's default as the large card with the one honest line
-//     about holding, Moa AI beside it under its own heading (it has no backtest and is never the recommendation),
-//     one row of other agents, and two links onward. It is short on purpose.
+//  1. Recommended: where Moa starts a first-timer. The coin's default as the large card, Moa AI beside it under its
+//     own heading (it has no backtest and is never the recommendation), one row of other agents, and two links
+//     onward. It is short on purpose, and (owner's copy sweep) carries no caption, sort sentence or footnote: the
+//     risk text is said once, on the trust page.
 //  2. Marketplace: every agent. Filters for the coin (or all of them), how long it holds (long / mid / short term),
 //     which list (the main list, which always holds the top of each column for each coin as the board under the
 //     chart shows them; the classics; the lab; or everything), saved ones and a search by name; a sort that
@@ -16,6 +17,8 @@
 // "Start", which opens the exchange start flow (src/cexStart.tsx), and that is where an API key is asked for. No key
 // field is on this page. The past results on a CEX card are the same backtests, worked out with HSKSwap's costs, and
 // the page says so. `tradesOn` is untouched: nothing here says an agent has traded on the exchange.
+// Where the exchange side lists its exchange-only strategies, the DEX side lists what only the DEX has: the six
+// liquidity strategies on the coin picked (src/LpCards.tsx); "Start" opens the liquidity studio on the Trade screen.
 // The page can be opened from elsewhere on a tab with a filter: `startTab`, `startFilter`, `startKey` (src/marketStart.ts).
 // Each agent appears once per list. Every number comes from each agent's own curves.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -32,10 +35,12 @@ import { PeopleBoard } from './Shared.tsx';
 import { startCex, type CexTarget } from './cexStart.tsx';
 import type { Asset } from './intent.ts';
 import { CardSkel, CexOnlyCard, MarketCard } from './MarketCard.tsx';
-import { byTier, dropIn, FOLDED, HoldLine, PeriodSwitch, tiersOf, usePeriod, type ListTier } from './Perf.tsx';
+import { byTier, dropIn, FOLDED, PeriodSwitch, tiersOf, usePeriod, type ListTier } from './Perf.tsx';
 import { MARKET_TABS, type MarketFilter, type MarketTab } from './marketStart.ts';
 import { columnPicks } from './horizons.ts';
 import { useScoring } from './agentsClient.ts';
+import { LpSection } from './LpCards.tsx';
+import { hasPool, type LpStrategy } from './lpStrategies.ts';
 
 type Venue = 'dex' | 'cex';
 const VENUES: Venue[] = ['dex', 'cex'];
@@ -119,11 +124,13 @@ function CoinPills({ coins, value, onChange, all }: { coins: string[]; value: st
   );
 }
 
-export default function Agents({ agents, failed, onRetry, onHire, onOpen, onRecommend, onBuild, onArbitrage, startTab, startFilter, startKey }: {
+export default function Agents({ agents, failed, onRetry, onHire, onOpen, onRecommend, onBuild, onArbitrage, onLp, startTab, startFilter, startKey }: {
   agents: Agent[] | null; failed: boolean; onRetry: () => void; onHire: (a: Agent) => void; onOpen: (a: Agent, side?: Venue) => void; onRecommend: () => void;
   onBuild: () => void;
   /** "See the numbers" on the two exchange-only strategies: open the Trade screen's Arbitrage tab for that coin. */
   onArbitrage?: (asset: string) => void;
+  /** A liquidity strategy's "Start" (DEX side): open the liquidity studio on the Trade screen, that coin, with it picked. */
+  onLp?: (asset: Asset, s: LpStrategy) => void;
   /** The tab to open on. Changing it while the page is on screen switches the tab. */
   startTab?: MarketTab;
   /** A filter to open the marketplace with (how long it holds, the coin). Given without a tab, it opens the marketplace. */
@@ -223,8 +230,7 @@ export default function Agents({ agents, failed, onRetry, onHire, onOpen, onReco
   useEffect(() => { setPages(1); }, [venue, pickCoin, horizon, pick, sort, needle, saved]);
 
   // One plain line, as the dock says it: while this server sends no exchange orders, that is all there is to know.
-  const cexLine = cex && <p className="mp-cex-line" role="note" data-trading={cexOn ? 'on' : 'off'}><Icon name="info" size={16} /><span>{cexOn ? <><b>{t.amCexLine}</b> {t.amCexNote}</> : <b>{t.amCexOff}</b>}</span></p>;
-  const note = <p className="mp-note"><span>{t.amFoot}</span></p>;
+  const cexLine = cex && <p className="mp-cex-line" role="note" data-trading={cexOn ? 'on' : 'off'}><Icon name="info" size={16} /><span><b>{cexOn ? t.amCexLine : t.amCexOff}</b></span></p>;
   const venueSwitch = (
     <div className="mp-venue" role="group" aria-label={t.amVenueLabel}>
       <SlidePill dep={venue} />
@@ -289,14 +295,13 @@ export default function Agents({ agents, failed, onRetry, onHire, onOpen, onReco
               <section className="mp-start" aria-label={t.amStart}>
                 {(lead || !agents) && (
                   <>
-                    {/* No agent earns "beat holding" under the label rule today: the line says so, and why Moa starts with its default. */}
-                    <div className="mp-sec-head"><h2 className="mp-h2">{t.amStart}</h2><HoldLine groups={tiers} period={period} className="mp-sub" /></div>
+                    <div className="mp-sec-head"><h2 className="mp-h2">{t.amStart}</h2></div>
                     {lead ? card(lead, tierTagOf('default'), true) : <CardSkel feat />}
                   </>
                 )}
                 {cex ? (
                   <>
-                    <div className="mp-sec-head mp-only-head"><h2 className="mp-h2">{t.amCexOnly}</h2><p className="mp-sub">{t.amCexOnlySub}</p></div>
+                    <div className="mp-sec-head mp-only-head"><h2 className="mp-h2">{t.amCexOnly}</h2></div>
                     <div className="mp-only">{only(board)}</div>
                   </>
                 ) : <AiSection onHire={onHire} coin={board} />}
@@ -304,14 +309,16 @@ export default function Agents({ agents, failed, onRetry, onHire, onOpen, onReco
 
               {(!agents || others.length > 0) && (
                 <section className="mp-sec mp-picks" aria-label={t.amMoreHead}>
-                  {/* The one line is the tier's own, when the row is all one tier; a mixed row says each card's tier instead. */}
-                  <div className="mp-sec-head"><h2 className="mp-h2">{t.amMoreHead}</h2>{pickTier && <p className="mp-sub">{t.pfTierSub[pickTier]}</p>}</div>
+                  {/* A row all of one tier needs no tag on each card; a mixed row says each card's tier. */}
+                  <div className="mp-sec-head"><h2 className="mp-h2">{t.amMoreHead}</h2></div>
                   <div className="mp-grid" ref={picksRef}>
                     {agents ? picks.map((a) => card(a, pickTier ? undefined : tierTagOf(tierOfId.get(a.id) ?? 'classic'))) : [0, 1, 2, 3].slice(0, picksOf(pickCols) || 4).map((i) => <CardSkel key={i} />)}
                   </div>
                 </section>
               )}
 
+              {/* What only the DEX side has (as the exchange side has its exchange-only strategies): the liquidity strategies. */}
+              {!cex && onLp && hasPool(board) && <LpSection coin={board} onPick={onLp} />}
               <nav className="mp-next" aria-label={t.amNextLabel}>
                 <button data-to="market" onClick={() => go(() => { setCoin(board); setTab('market'); window.scrollTo(0, 0); })}>
                   <span className="mp-next-ic"><Icon name="market" size={20} /></span>
@@ -324,7 +331,6 @@ export default function Agents({ agents, failed, onRetry, onHire, onOpen, onReco
                   <Icon name="chevron" size={18} />
                 </button>
               </nav>
-              {note}
             </>
           )}
         </div>
@@ -364,14 +370,13 @@ export default function Agents({ agents, failed, onRetry, onHire, onOpen, onReco
             <>
               {cex && !needle && !saved && horizon === ALL && (pick === 'main' || pick === 'all') && (
                 <section className="mp-sec mp-onlysec" aria-label={t.amCexOnly}>
-                  <div className="mp-sec-head"><h2 className="mp-h2">{t.amCexOnly}<small>2</small></h2><p className="mp-sub">{t.amCexOnlySub}</p></div>
+                  <div className="mp-sec-head"><h2 className="mp-h2">{t.amCexOnly}<small>2</small></h2></div>
                   <div className="mp-grid">{only(pickCoin === ALL ? COINS[0] : pickCoin)}</div>
                 </section>
               )}
-              <section className="mp-sec mp-list" aria-label={t.amTab.market}>
+              <section className="mp-sec mp-list" aria-label={t.amTab.market} data-sort={sort}>
                 <div className="mp-sec-head">
                   <h2 className="mp-h2">{t.amListHead}{agents && <small>{found.length}</small>}</h2>
-                  <p className="mp-sub mp-sortsay" data-sort={sort}>{t.amSortSay(sort, t.pfLong[period])}</p>
                 </div>
                 {hasLab && <p className="mp-sub warn mp-labwarn" role="note">{t.tierLabWarn}</p>}
                 <div className="mp-grid" ref={gridRef}>
@@ -388,7 +393,10 @@ export default function Agents({ agents, failed, onRetry, onHire, onOpen, onReco
                   <p className="mp-else">{t.amElsewhere(elsewhere)} <button className="btn-text" data-act="everything" onClick={() => setPick('all')}>{t.amSeeAll}</button></p>
                 )}
               </section>
-              {note}
+              {/* After the list (the first agent stays high on the page), while the list is not narrowed to a search or a horizon. */}
+              {!cex && onLp && !needle && !saved && horizon === ALL && hasPool(pickCoin === ALL ? board : pickCoin) && (
+                <LpSection coin={(pickCoin === ALL ? board : pickCoin) as Asset} onPick={onLp} />
+              )}
             </>
           )}
         </div>
@@ -398,7 +406,6 @@ export default function Agents({ agents, failed, onRetry, onHire, onOpen, onReco
         <div className="mp-panel" role="tabpanel" aria-labelledby="mp-tab-people">
           <PeopleBoard coin={shownPeople === ALL ? null : shownPeople} period={period} onHire={onHire} onBuild={onBuild}
             controls={<><CoinPills coins={coins} value={shownPeople} onChange={setPeopleCoin} all /><PeriodSwitch value={period} onChange={setPeriod} /></>} />
-          {note}
         </div>
       )}
     </div>

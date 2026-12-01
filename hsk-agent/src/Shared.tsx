@@ -7,9 +7,9 @@
 // Moa team wrote (src/sharedSeeds.ts), labelled as an example and never given a person's name.
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Agent } from './agents.ts';
-import { drop, ruleLines, Face } from './AgentCard.tsx';
+import { ruleLines, Face } from './AgentCard.tsx';
 import { CardChart, ChartLegend } from './MarketCard.tsx';
-import { dropIn, MoneyHero, PeriodMarks, periodResult, usePeriod, type PeriodDays } from './Perf.tsx';
+import { MoneyHero, periodResult, usePeriod, type PeriodDays } from './Perf.tsx';
 import { Reveal, SlidePill } from './motion.tsx';
 import { Icon } from './Icons.tsx';
 import { markColor } from './Mark.tsx';
@@ -88,8 +88,8 @@ function copy(text: string, done: () => void) {
 
 /**
  * One shared agent in full, in the market card's parts (src/MarketCard.tsx): its mark, name and maker, the label, the
- * rule in words (when it buys, when it sells), its money for the period with just holding under it and the curve,
- * whether it beat holding in each period, and the fee with the real hire and like counts. A share link opens it, and
+ * rule in words (when it buys, when it sells), its money for the period and the curve, and the fee with the real hire
+ * and like counts. A share link opens it, and
  * so does "Details" in the ranking. `period` is the page's; on its own it reads the one this browser remembers.
  */
 export function SharedCard({ s, a, period, like }: { s: SharedAgent; a: Scored['a']; period?: PeriodDays; /** The like button in place of the count, where the list can take a like. */ like?: ReactNode }) {
@@ -113,7 +113,7 @@ export function SharedCard({ s, a, period, like }: { s: SharedAgent; a: Scored['
       <SharedLabel s={s} />
       <ul className="sh-rule"><li>{buy}</li><li>{sell}</li></ul>
       <div className="mc-body">
-        {ready ? <><MoneyHero a={ready} period={days} /><ChartLegend /><CardChart a={ready} days={days} /><PeriodMarks a={ready} active={days} /></>
+        {ready ? <><MoneyHero a={ready} period={days} /><ChartLegend /><CardChart a={ready} days={days} /></>
           : a === undefined ? <p className="sh-wait" role="status"><span className="spin" aria-hidden />{t.shScoring}</p>
           : <p className="sh-wait">{t.shNoScore}</p>}
       </div>
@@ -130,10 +130,9 @@ export function SharedCard({ s, a, period, like }: { s: SharedAgent; a: Scored['
 type Ranked = Scored & { total?: number; hold?: number };
 
 /**
- * One row of the ranking: its place, mark (an example wears its family's) and name with the one line and the label
- * (an example by the Moa team, or a person's rule with who made it), the curve, the money for the period with just
- * holding under it, its worst drop over the same days, the like, the hires (only when someone hired it), and the two
- * actions every card has. "Details" opens the agent in full, on this page.
+ * One row of the ranking: its place, mark (an example wears its family's) and name with the label (an example by the
+ * Moa team, or a person's rule with who made it), the curve, the money for the period, the like, the hires (only
+ * when someone hired it), and the two actions every card has. "Details" opens the agent in full, on this page.
  * The row carries the figures it is ranked by (data-total, data-hold) and the server's counts (data-likes,
  * data-hires), so anyone can work the order out again from what the page received.
  */
@@ -142,8 +141,6 @@ function RankRow({ x, rank, period, onOpen, onHire, onLike }: { x: Ranked; rank:
   const { s } = x;
   const ready = x.a && x.a !== 'fail' ? x.a : null;
   const base = baseOf(s.spec.market);
-  const line = s.seed ? s.seed.line[lang] : ruleLines(t, { rule: 'made', made: s.spec }).join(' · ');
-  const worst = ready && x.total !== undefined ? dropIn(ready.equity, period) : undefined;
   const rule = markRule(s);
   return (
     <Reveal as="li" k={`rank-${s.id}`} dep={period} className="rk-cell">
@@ -154,7 +151,6 @@ function RankRow({ x, rank, period, onOpen, onHire, onLike }: { x: Ranked; rank:
           <Face rule={rule} base={base} size="lg" />
           <span className="rk-name">
             <b>{sharedName(lang, s)}</b>
-            <small>{line}</small>
           </span>
         </button>
         <div className="rk-by">
@@ -164,7 +160,6 @@ function RankRow({ x, rank, period, onOpen, onHire, onLike }: { x: Ranked; rank:
         <div className="rk-chart">{ready && <CardChart a={ready} days={period} />}</div>
         <div className="rk-money">
           {ready ? <MoneyHero a={ready} period={period} size="sm" /> : <p className="sh-wait">{x.a === undefined ? <><span className="spin" aria-hidden />{t.shScoring}</> : t.shNoScore}</p>}
-          {worst !== undefined && <small className="rk-drop" data-drop={worst}>{t.rkDrop(drop(worst))}</small>}
         </div>
         <div className="rk-social">
           <LikeButton s={s} onLike={onLike} />
@@ -185,7 +180,7 @@ function RankRow({ x, rank, period, onOpen, onHire, onLike }: { x: Ranked; rank:
  * the same rule. The order is by something the app computed or counted: the result against just holding over the
  * page's period (the default; src/share.ts `rankShared`), the server's likes, its hires, or the newest. With one coin
  * picked, its agents are ranked among themselves; with every coin, each is measured against holding its own coin.
- * The line under the heading says which, and that a past result promises nothing. `coin` narrows it (null: all).
+ * `coin` narrows it (null: all).
  */
 export function PeopleBoard({ onHire, onBuild, coin, period, controls }: {
   onHire: (a: Agent) => void; onBuild: () => void; coin: string | null; period: PeriodDays;
@@ -200,8 +195,6 @@ export function PeopleBoard({ onHire, onBuild, coin, period, controls }: {
   const opened = Array.isArray(list) ? list.find((x) => x.s.id === openId) : undefined;
   const openedAgent = opened?.a && opened.a !== 'fail' ? opened.a : null;
   const rows = useMemo(() => (Array.isArray(list) ? list.filter((x) => !coin || baseOf(x.s.spec.market) === coin) : []), [list, coin]);
-  // Only the Moa team's examples so far: the line under the heading says so, and that sharing puts one here.
-  const seedsOnly = Array.isArray(list) && list.length > 0 && list.every((x) => isSeed(x.s.id));
   // The order waits for every backtest, so the places do not shuffle while they come in.
   const scoring = rows.some((x) => x.a === undefined);
   const ranked = useMemo(() => rankShared(rows.map((x): Ranked => {
@@ -210,10 +203,9 @@ export function PeopleBoard({ onHire, onBuild, coin, period, controls }: {
   }), sort), [rows, sort, period]);
   let place = 0;
   return (
-    <section className="mp-sec rk" aria-label={t.shHead}>
+    <section className="mp-sec rk" aria-label={t.shHead} data-coin={coin ?? 'all'}>
       <div className="mp-sec-head">
         <h2 className="mp-h2">{t.shHead}{rows.length > 0 && <small>{rows.length}</small>}</h2>
-        {seedsOnly && <p className="mp-sub rk-seeds">{t.rkSeedsOnly}</p>}
         <button className="btn sm sh-make" onClick={onBuild}><Icon name="plus" size={14} />{t.shMake}</button>
       </div>
       <div className="mp-filters rk-tools">
@@ -223,7 +215,6 @@ export function PeopleBoard({ onHire, onBuild, coin, period, controls }: {
           {RANK_SORTS.map((x) => <button key={x} data-sort={x} className={sort === x ? 'on' : ''} aria-pressed={sort === x} onClick={() => setSort(x)}>{t.rkSort[x]}</button>)}
         </div>
       </div>
-      <p className="rk-how" data-sort={sort} data-coin={coin ?? 'all'}><Icon name="podium" size={16} /><span><b>{sort === 'result' ? t.rkSayVs(t.pfLong[period]) : t.rkSay(sort, t.pfLong[period])}</b>{sort === 'result' && <> {coin ? t.rkHowCoin(coin) : t.rkHowAll}</>}</span></p>
       {list === 'fail' && <StateBox title={t.shFail} retry={t.retry} onRetry={reload} compact />}
       {(list === null || (rows.length > 0 && scoring)) && <ul className="rk-list" aria-hidden>{[0, 1, 2, 3].map((i) => <li key={i} className="rk-cell"><div className="rk-row rk-skel"><span className="skel" /></div></li>)}</ul>}
       {Array.isArray(list) && !rows.length && <p className="sh-empty"><Face rule="made" base={coin ?? undefined} size="md" />{coin && list.length ? t.amPeopleNone(coin) : t.shEmpty}</p>}
@@ -415,13 +406,15 @@ export function MyShared({ onBuild }: { onBuild: () => void }) {
   const fees = useFeesShared();
   const live = useMemo(() => list.filter((x) => !x.removedAt).length, [list]);
   const when = (ms: number) => new Date(ms).toLocaleDateString(lang === 'ko' ? 'ko-KR' : 'en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+  // Nobody logged in: there is nothing of theirs to list, so the section is not drawn at all.
+  if (!session) return null;
   return (
     <section className="sh-mine" aria-labelledby="sh-mine-title">
       <header className="sh-mine-head">
         <h2 id="sh-mine-title">{t.shMineTitle}</h2>
         {list.length > 0 && <span className="bd-count">{live}</span>}
       </header>
-      {!session ? <p className="muted">{t.shMineLogin}</p> : mine === 'fail' ? <StateBox title={t.shFail} retry={t.retry} onRetry={reload} compact /> : (
+      {mine === 'fail' ? <StateBox title={t.shFail} retry={t.retry} onRetry={reload} compact /> : (
         <>
           <div className="sh-earned">
             <span className="sh-earned-k">{t.shEarned}</span>

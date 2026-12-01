@@ -20,7 +20,7 @@ async function board(page, all = true) {
   await rows(page).first().waitFor({ timeout: 180_000 });
   if (all) {
     await page.locator('.rk-tools .mp-coins [data-coin="all"]').click();
-    await page.waitForFunction(() => document.querySelector('.rk-how')?.dataset.coin === 'all');
+    await page.waitForFunction(() => document.querySelector('.rk')?.dataset.coin === 'all');
     await rows(page).first().waitFor({ timeout: 180_000 });
   }
   await settled(page);
@@ -28,7 +28,7 @@ async function board(page, all = true) {
 /** What each row shows, top to bottom. `money` is the figure in the page (whole dollars in English). */
 const read = (page) => rows(page).evaluateAll((xs) => xs.map((x) => ({
   id: x.dataset.shared, rank: x.dataset.rank, seed: x.dataset.seed === '1', top: x.classList.contains('top'),
-  n: x.querySelector('.rk-n').textContent.trim(), name: x.querySelector('.rk-name b').textContent, line: x.querySelector('.rk-name small').textContent,
+  n: x.querySelector('.rk-n').textContent.trim(), name: x.querySelector('.rk-name b').textContent, line: x.querySelector('.rk-name small')?.textContent ?? null,
   label: x.querySelector('.sh-label').textContent.trim(), maker: x.querySelector('.rk-maker')?.textContent ?? null,
   money: x.querySelector('.pf-hero .ct-v')?.textContent ?? null, hold: x.querySelector('.pf-hold')?.firstChild?.textContent ?? null,
   likes: x.querySelector('.like b')?.textContent ?? '', likesAttr: x.querySelector('.like').dataset.likes, liked: x.querySelector('.like').getAttribute('aria-pressed'),
@@ -77,28 +77,30 @@ describe('made by people: the examples and the ranking', () => {
       assert.equal(r.label, 'Example by the Moa team', `${r.id}: labelled as an example`);
       assert.equal(r.maker, null, `${r.id}: no "by someone" line`);
       assert.equal(r.name, a.seed.name.en);
-      assert.equal(r.line, a.seed.line.en);
+      // changed on purpose: owner's copy sweep. A row is its name and label: no rule line, no holding line, no worst drop.
+      assert.equal(r.line, null);
       assert.equal(a.nick, undefined, 'no nickname on the wire');
       assert.match(a.creator, /^0x0{40}$/, 'no wallet on the wire');
       assert.match(r.money, /^\$[\d,]+$/, `${r.id}: its own money for the year`);
-      assert.match(r.hold, /^Just holding \$[\d,]+/);
+      assert.equal(r.hold, null);
       assert.deepEqual(r.acts, ['Details', 'Hire']);
       assert.deepEqual([r.likes, r.hires, r.liked], ['', null, 'false'], 'counts are zero: the heart alone, no number');
       assert.notEqual(r.mark, 'made', `${r.id}: an example wears its family's mark, not the plain one`);
-      assert.match(r.drop, /^Worst drop −\d+\.\d%$/, `${r.id}: its worst drop over the same days`);
+      assert.equal(r.drop, null);
     }
     assert.doesNotMatch(await page.locator('.rk').innerText(), /0x[0-9a-f]{4}…|by .* · 0x|Made by a person/i, 'no person, no wallet anywhere on the tab');
     sameCounts(shown, sent);
-    // only the examples so far: the line under the heading says so; every like is a heart with no number
-    assert.match(await page.locator('.rk .mp-sub').innerText(), /^Only examples by the Moa team for now\. Share one and it shows up here\.$/);
+    // only the examples so far: each row's label says so (changed on purpose: owner's copy sweep. no line under the heading); every like is a
+    // heart with no number
+    assert.equal(await page.locator('.rk .mp-sub').count(), 0);
     assert.equal(await page.locator('.rk .like.zero').count(), 10);
     assert.equal(await page.locator('.rk .like b, .rk .rk-hires').count(), 0, 'no zero printed anywhere');
     // the places: 1, 2, 3… with the first three set apart
     assert.deepEqual(shown.map((r) => r.n), ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10']);
     assert.deepEqual(shown.map((r) => r.top), [true, true, true, false, false, false, false, false, false, false]);
     // the order is the result against holding each agent's own coin, best first, worked out again from the rows' figures
-    // Copy sweep (changed on purpose): "past results" is said once, in the bold half; no second "promises nothing".
-    assert.match(await page.locator('.rk-how').innerText(), /Best against just holding over the last year first · past results\. Each one is compared with just holding its own coin over the same days\.$/);
+    // changed on purpose: owner's copy sweep. The order is no longer said in a sentence over the list; it is checked here.
+    assert.equal(await page.locator('.rk-how').count(), 0);
     const ex = byExcess(shown);
     assert.equal(ex.none.length, 0, 'every example has a year');
     assert.deepEqual(shown.map((r) => r.id), ex.sorted.map((r) => r.id), `best against holding first: ${shown.map((r) => excess(r).toFixed(3))}`);
@@ -119,12 +121,11 @@ describe('made by people: the examples and the ranking', () => {
     assert.ok(none.every((r) => !r.money && !r.drop), 'no result: no money and no drop shown');
     assert.deepEqual(placed.map((r) => r.n), placed.map((_, i) => String(i + 1)));
     assert.ok(none.every((r) => r.n === '–' && r.rank === ''));
-    assert.match(await page.locator('.rk-how').innerText(), /the last 3 years/);
     // one coin: only its agents, ranked among themselves from 1, against holding that coin
     await page.locator('.rk-tools .mp-coins [data-coin="HSK"]').click();
     await page.waitForFunction(() => document.querySelectorAll('.rk-list[data-sort] .rk-row').length === 2, null, { timeout: 10_000 });
     assert.ok((await read(page)).every((r) => r.name.startsWith('HSK')));
-    assert.match(await page.locator('.rk-how').innerText(), /Compared with just holding HSK over the same days/);
+    assert.equal(await page.locator('.rk').getAttribute('data-coin'), 'HSK');
     assert.deepEqual(errors, []);
     await done();
   });
@@ -135,7 +136,7 @@ describe('made by people: the examples and the ranking', () => {
     await board(page, false);
     // it opens on the coin on screen (bitcoin), not on every coin at once
     assert.equal(await page.locator('.rk-tools .mp-coins [aria-pressed="true"]').getAttribute('data-coin'), 'BTC');
-    assert.match(await page.locator('.rk-how').innerText(), /같은 기간 BTC를 그냥 들고 있었을 때와 비교해요/);
+    assert.equal(await page.locator('.rk').getAttribute('data-coin'), 'BTC');
     const sent = await wire(page);
     const shown = await read(page);
     for (const r of shown) {
@@ -144,10 +145,10 @@ describe('made by people: the examples and the ranking', () => {
       assert.equal(r.name, a.seed.name.ko);
       assert.match(r.name, /[가-힣]/);
       assert.equal(r.hires, null, '맡긴 사람이 없으면 숫자를 쓰지 않아요');
-      assert.match(r.drop, /^최대 하락 −\d+\.\d%$/);
+      assert.equal(r.drop, null);
     }
-    assert.match(await page.locator('.rk-how').innerText(), /지난 1년, 그냥 보유보다 나은 순 · 과거 결과예요\./);
-    assert.match(await page.locator('.rk .mp-sub').innerText(), /지금은 Moa 팀 예시만 있어요\. 공유하면 여기 올라와요\./);
+    // changed on purpose: owner's copy sweep. No sentence about the order and no line about the examples over the list.
+    assert.equal(await page.locator('.rk-how, .rk .mp-sub').count(), 0);
     assert.deepEqual(await page.locator('.rk-sort button').allInnerTexts(), ['결과', '좋아요', '맡긴 사람', '최신']);
     assert.match(await page.locator('.rk .sh-make').innerText(), /만들어서 공유하기/);
     assert.deepEqual(errors, []);
@@ -165,7 +166,7 @@ describe('made by people: the examples and the ranking', () => {
     assert.match(await page.locator('.modal .hire-maker').innerText(), /the Moa team[\s\S]*Example by the Moa team[\s\S]*No creator fee/);
     assert.doesNotMatch(await page.locator('.modal .hire-maker').innerText(), /0x0000|Made by a person/);
     await page.keyboard.press('Escape');
-    // "Details" opens the agent in full, on this page: its rule in words, its money and curve, the marks against holding
+    // "Details" opens the agent in full, on this page: its rule in words, its money and curve
     await rows(page).first().locator('.rk-acts .mp-run.ghost').click();
     const full = page.locator('.modal .sh-card');
     await full.locator('.pf-hero').waitFor({ timeout: 10_000 });
@@ -173,7 +174,8 @@ describe('made by people: the examples and the ranking', () => {
     assert.match(await full.locator('.sh-label').innerText(), /Example by the Moa team/);
     assert.deepEqual((await full.locator('.sh-rule li').allInnerTexts()).map((x) => x.split(':')[0]), ['Buy', 'Sell'], 'when it buys and when it sells');
     assert.equal(await full.locator('.mc-chart svg').count(), 1);
-    assert.equal(await full.locator('.pf-mark').count(), 3, '3 months, 1 year, 3 years against holding');
+    // changed on purpose: owner's copy sweep. No 3달 / 1년 / 3년 marks against holding.
+    assert.equal(await full.locator('.pf-mark').count(), 0);
     await settled(page);
     assert.equal(await full.locator('.pf-hero .ct-v').innerText(), first.money, 'the same figure as its row');
     assert.equal(await full.locator('.like').getAttribute('data-likes'), '0');
@@ -243,8 +245,8 @@ describe('made by people: the order and the counts against the wire', () => {
     await sortBy(page, 'likes');
     shown = await read(page);
     assert.deepEqual(id(shown), id([...sent].sort((a, b) => b.likes - a.likes)), 'most liked first');
-    // Copy sweep (changed on purpose): the sort is said; the note on how likes are counted is gone.
-    assert.match(await page.locator('.rk-how').innerText(), /^Most liked first\.$/);
+    // changed on purpose: owner's copy sweep. The sort is its pressed button; no sentence says it again.
+    assert.equal(await page.locator('.rk-sort [aria-pressed="true"]').getAttribute('data-sort'), 'likes');
     sameCounts(shown, sent);
     // a count of zero earns no place and no medal (round 10: four agents tied at 0 likes wore gold, silver and bronze)
     assert.deepEqual(shown.map((r) => r.n), shown.map((r) => (sent.find((x) => x.id === r.id).likes > 0 ? String(shown.filter((y) => sent.find((x) => x.id === y.id).likes > 0).indexOf(r) + 1) : '–')));

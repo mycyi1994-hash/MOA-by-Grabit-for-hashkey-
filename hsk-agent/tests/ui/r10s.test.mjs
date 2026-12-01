@@ -41,22 +41,13 @@ describe('round 10, team S', () => {
     await done();
   });
 
-  test('S3: a result that rests on very few trades is grey and says how few', async (t) => {
+  // changed on purpose: owner's copy sweep. "거래 2번뿐" was a badge beside the amount; the board now shows each agent's
+  // amount alone, whatever its number of trades.
+  test('S3: a result that rests on very few trades shows its amount and no badge', async () => {
     const { page, errors, done } = await openAt({ width: 2000, height: 1100 }, 'ko');
     await firstRow(page);
-    const few = page.locator('.hz-row .pf-vs.few');
-    const n = await few.count();
-    // Which agents have under ten buys belongs to the market; on the board today some always do (BTC 롱뷰: 2 in 3 years).
-    if (!n) { await done(); return t.skip('no agent on this board has under ten buys today'); }
-    for (let i = 0; i < n; i++) {
-      const b = few.nth(i);
-      assert.match((await b.innerText()).trim(), /^거래 \d번뿐$|^거래 없음$/);
-      assert.match(await b.getAttribute('title'), /동안 거래 \d번뿐이라 운일 수 있어요|동안 거래가 없었어요/);
-      assert.equal(await b.evaluate((el) => getComputedStyle(el).color === getComputedStyle(document.documentElement).getPropertyValue('--pos')), false);
-      assert.ok(Number(await b.getAttribute('data-few')) < 10);
-    }
-    const green = await few.evaluateAll((xs) => xs.filter((x) => x.classList.contains('ahead') && !x.classList.contains('down')).length);
-    assert.equal(green, 0, 'never the green badge');
+    assert.equal(await page.locator('.hz-row .pf-vs, .hz-row [data-few]').count(), 0, 'no few-trades badge');
+    assert.doesNotMatch(await page.locator('.hz-grid').innerText(), /거래 \d번뿐|거래 없음/);
     if (shots) await page.locator('.hz').screenshot({ path: join(shots, 's3-board-few-2000.png') });
     assert.deepEqual(errors, []);
     await done();

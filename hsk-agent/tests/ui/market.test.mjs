@@ -1,7 +1,7 @@
 // The agent market (src/Agents.tsx, src/MarketCard.tsx): three tabs under one heading.
 //  - Recommended: the coin's default up front, Moa AI beside it, one row of others, two links onward.
-//  - Marketplace: every agent once per coin, filters (coin, how long it holds, which list, saved, search), a sort said
-//    in words, a page of cards and "Show more"; the lab only with its warning, and hiring from it still asks.
+//  - Marketplace: every agent once per coin, filters (coin, how long it holds, which list, saved, search), a sort
+//    (owner's copy sweep: its name in the select is all it says), a page of cards and "Show more"; the lab only with its warning, and hiring from it still asks.
 //  - DEX | CEX: the exchange side shows the same strategies with the venue's chip and "Start", the two exchange-only
 //    cards, and no API key field anywhere; "Start" hands over to the exchange start flow.
 //  - The page opens from outside on a tab with a filter (src/marketStart.ts), also when it is already on screen.
@@ -82,7 +82,9 @@ describe('the agent market: tabs', () => {
     assert.deepEqual(await page.locator('.mp-venue button').allInnerTexts(), ['DEX 전략', 'CEX 전략']);
     await market(page);
     assert.deepEqual(await page.locator('.mp-hz button').allInnerTexts(), ['전체', '장기', '중기', '단기']);
-    assert.match(await page.locator('.mp-sortsay').innerText(), /Moa 순서예요/);
+    // changed on purpose: owner's copy sweep. The sort is its name in the select; no sentence under the heading.
+    assert.equal(await page.locator('.mp-sortsay').count(), 0);
+    assert.equal(await page.locator('#mp-sort').inputValue(), 'moa');
     await page.locator('.mp-venue [data-venue="cex"]').click();
     // Exchange orders are off on this server: the strip says that one thing, as the dock does (round 10, C5).
     assert.equal((await page.locator('.mp-cex-line').innerText()).trim(), '이 서버에서는 거래소 주문이 꺼져 있어요 · 미리보기만 돼요');
@@ -106,8 +108,8 @@ describe('the agent market: tabs', () => {
       const top = (sel) => page.locator(sel).first().evaluate((el) => el.getBoundingClientRect().top);
       assert.ok(await top('.mc.feat') < await top('.mp-grid .mc'), `${size}: above the others`);
       if (order.includes('ai')) assert.ok(await top('.mc.feat') <= await top('.mc.ai') + 1, `${size}: not under Moa AI`);
-      // The line over it still says plainly that no agent has beaten holding for sure.
-      assert.match(await page.locator('.mp-start .mp-sub[data-kind]').innerText(), /holding|history/i);
+      // changed on purpose: owner's copy sweep. No line over the default about holding: its card says its money.
+      assert.equal(await page.locator('.mp-start .mp-sub').count(), 0);
       assert.deepEqual(errors, []);
       await done();
     }
@@ -226,7 +228,9 @@ describe('the agent market: the marketplace', () => {
     await done();
   });
 
-  test('the sort is said in words, and each order is the one worked out again from the server\'s own data', async () => {
+  // changed on purpose: owner's copy sweep. The sort no longer has a sentence under the heading; each order is still
+  // checked against the server's own data.
+  test('each sort order is the one worked out again from the server\'s own data', async () => {
     const { page, errors, done } = await open('desktop');
     await go(page, 'agents');
     await ready(page);
@@ -234,17 +238,15 @@ describe('the agent market: the marketplace', () => {
     await page.locator('.mp-coins [data-coin="BTC"]').click();
     await page.selectOption('#mp-tier', 'all');
     const wire = new Map((await scored(page, 'BTC')).map((a) => [a.id, a]));
-    const order = async (sort) => { await page.selectOption('#mp-sort', sort); await page.waitForFunction((s) => document.querySelector('.mp-sortsay')?.dataset.sort === s, sort); await showAll(page); return ids(page); };
-    assert.match(await page.locator('.mp-sortsay').innerText(), /In Moa’s order: its default first/);
+    const order = async (sort) => { await page.selectOption('#mp-sort', sort); await page.waitForFunction((s) => document.querySelector('.mp-list')?.dataset.sort === s, sort); await showAll(page); return ids(page); };
+    assert.equal(await page.locator('.mp-list').getAttribute('data-sort'), 'moa');
     assert.deepEqual(await page.locator('#mp-sort option').allInnerTexts(), ['Moa’s order', 'Best result', 'Smallest drop', 'Name']);
 
     const byResult = await order('result');
-    assert.match(await page.locator('.mp-sortsay').innerText(), /Best result over the last year first\. Past results\./);
     assert.equal(byResult.length, wire.size);
     for (let i = 1; i < byResult.length; i++) assert.ok(totalOf(wire.get(byResult[i - 1])) >= totalOf(wire.get(byResult[i])) - 1e-12, `result: ${byResult[i - 1]} before ${byResult[i]}`);
 
     const byDrop = await order('drop');
-    assert.match(await page.locator('.mp-sortsay').innerText(), /Smallest worst drop over the last year first/);
     for (let i = 1; i < byDrop.length; i++) assert.ok(dropOf(wire.get(byDrop[i - 1])) <= dropOf(wire.get(byDrop[i])) + 1e-12, `drop: ${byDrop[i - 1]} before ${byDrop[i]}`);
     assert.notDeepEqual(byDrop, byResult);
 
@@ -255,7 +257,6 @@ describe('the agent market: the marketplace', () => {
     // the period is the page's: three months gives the three-month order
     await page.locator('.pf-switch button').first().click();
     const by90 = await order('result');
-    assert.match(await page.locator('.mp-sortsay').innerText(), /the last 3 months/);
     for (let i = 1; i < by90.length; i++) assert.ok(totalOf(wire.get(by90[i - 1]), 90) >= totalOf(wire.get(by90[i]), 90) - 1e-12);
     assert.equal(await page.locator('.tp-n, .lg-n, .rank-n, .rk-n').count(), 0, 'a sort, not a ranking: no place numbers in the marketplace');
     assert.deepEqual(errors, []);
@@ -296,9 +297,9 @@ describe('the agent market: the marketplace', () => {
     await page.locator('.mp-coins [data-coin="BTC"]').click();
     await page.waitForFunction(() => [...document.querySelectorAll('.mp-list .mc[data-agent] .mc-name b')].every((b) => b.textContent.startsWith('BTC')), null, { timeout: 10_000 });
     // The page's period is one year at first. The same arithmetic as the card: the last year of the agent's curve
-    // and of holding's, on $1,000, in whole dollars.
+    // on $1,000, in whole dollars.
     const money = (v) => `$${Math.round(v).toLocaleString('en-US')}`;
-    const want = new Map((await scored(page, 'BTC')).map((a) => { const i = from(a.eq, 365); return [a.id, i === null ? null : { mine: money(1000 * a.eq[a.eq.length - 1][1] / a.eq[i][1]), hold: money(1000 * a.bn[a.bn.length - 1][1] / a.bn[i][1]) }]; }));
+    const want = new Map((await scored(page, 'BTC')).map((a) => { const i = from(a.eq, 365); return [a.id, i === null ? null : { mine: money(1000 * a.eq[a.eq.length - 1][1] / a.eq[i][1]) }]; }));
     // While a card counts, the real figure is already in the page under the counting one.
     const read = () => page.locator('.mp-list .mc[data-agent]').evaluateAll((xs) => xs.map((x) => ({ id: x.dataset.agent, real: x.querySelector('.pf-hero .ct-v')?.textContent ?? null, counting: !!x.querySelector('.pf-hero .ct[data-counting]'), hold: x.querySelector('.pf-hold')?.firstChild?.textContent ?? '' })));
     const early = await read();
@@ -311,7 +312,8 @@ describe('the agent market: the marketplace', () => {
       if (!w) continue;   // a record shorter than the period shows "—"
       assert.equal(c.counting, false, `${c.id}: the count has ended`);
       assert.equal(c.real, w.mine, `${c.id}: the card's money`);
-      assert.equal(c.hold, `Just holding ${w.hold}`, `${c.id}: holding under it`);
+      // changed on purpose: owner's copy sweep. No holding line under a card's money.
+      assert.equal(c.hold, '', `${c.id}: nothing under its money`);
       assert.equal(early.find((e) => e.id === c.id)?.real ?? c.real, c.real, `${c.id}: the figure in the page did not change while it counted`);
       checked++;
     }
@@ -331,7 +333,8 @@ describe('the agent market: the marketplace', () => {
     await go(page, 'agents');
     await ready(page);
     await page.locator('.mc.ai').waitFor({ timeout: 30_000 });
-    const shape = () => page.locator('.market-page .mc:not(.mp-skel)').evaluateAll((xs) => xs.map((x) => ({ top: !!x.querySelector(':scope > .mc-top .face'), body: !!x.querySelector(':scope > .mc-body'), acts: x.querySelectorAll(':scope > .mc-foot > button').length, resting: x.matches('.aip-card.off') })));
+    // The liquidity strategies' cards (round 13, LpCards.tsx) are not agents: no past result, one action. They have their own test (lp-r13).
+    const shape = () => page.locator('.market-page .mc:not(.mp-skel):not(.lp)').evaluateAll((xs) => xs.map((x) => ({ top: !!x.querySelector(':scope > .mc-top .face'), body: !!x.querySelector(':scope > .mc-body'), acts: x.querySelectorAll(':scope > .mc-foot > button').length, resting: x.matches('.aip-card.off') })));
     const start = await shape();
     assert.ok(start.length >= 3);
     for (const { resting, ...s } of start) assert.deepEqual(s, { top: true, body: true, acts: resting ? 1 : 2 });
@@ -378,7 +381,8 @@ describe('the agent market: the exchange side', () => {
     assert.deepEqual(await page.locator('.mc.only').evaluateAll((xs) => xs.map((x) => x.dataset.only)), ['arb2', 'carry']);
     assert.deepEqual(await page.locator('.mc.only .mc-name b').allInnerTexts(), ['BTC Two-Sided Arbitrage', 'BTC Funding Collector']);
     assert.equal(await page.locator('.mc.only .pf-hero, .mc.only .mc-chart').count(), 0, 'no number on them: their numbers are in the Arbitrage tab');
-    for (const c of await page.locator('.mc.only').all()) { assert.match(await c.locator('.mc-only-note').innerText(), /Arbitrage tab/); assert.deepEqual(await c.locator('.mc-foot button').allInnerTexts(), ['See the numbers', 'Preview']); }   // orders are off on this server: the action previews (round 9)
+    // changed on purpose: owner's copy sweep. No note on them saying where their numbers are: "See the numbers" says it.
+    for (const c of await page.locator('.mc.only').all()) { assert.equal(await c.locator('.mc-only-note').count(), 0); assert.deepEqual(await c.locator('.mc-foot button').allInnerTexts(), ['See the numbers', 'Preview']); }   // orders are off on this server: the action previews (round 9)
     // one plain line while exchange orders are off here (round 10, C5); the key and the costs are said where a start happens
     assert.equal((await page.locator('.mp-cex-line').innerText()).trim(), 'Exchange orders are off on this server · preview only');
     assert.equal(await page.locator('.market-page input, .market-page form, .market-page .cx-card').count(), 0, 'no key field, no form');
