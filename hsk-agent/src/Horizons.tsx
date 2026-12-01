@@ -113,7 +113,7 @@ function Row({ a, period, scope, action, onOpen, feed }: { a: Agent; period: Per
             <span className="hz-name" title={feed ? (off ? undefined : t.tkAiSub) : agentName(t, a)}>{a.made?.name ?? t.agNick[a.rule]}</span>
             {feed && <AiBadge sm />}
             {/* The share it holds, as a bar beside its name: it fills, and moves when a new decision arrives. */}
-            {feed && now !== undefined && <Gauge value={now} label={`${t.aiNow} ${Math.round(now * 100)}%`} />}
+            {feed && now !== undefined && now > 0 && <Gauge value={now} label={`${t.aiNow} ${Math.round(now * 100)}%`} />}
             {a.live && a.kind === 'position' && !feed && <i className="ar-live" role="img" aria-label={t.frHolding} data-tip={t.frHolding} />}
             {lab && <span className="hz-lab" title={t.tierLabWarn}>{t.tierName.lab}</span>}
           </b>

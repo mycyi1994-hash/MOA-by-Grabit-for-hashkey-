@@ -113,7 +113,7 @@ async function arb(size, lang, { market = 'BTCUSDT-PERPETUAL', points = QUIET(),
   return o;
 }
 const card = (page, kind) => page.locator(`.sx-card[data-kind="${kind}"]`);
-/** On a narrow tab a card is a compact row: open it to its details (a wide tab shows every card whole, with no toggle). */
+/** A card shows its number, state and action; open it to its details (amounts, costs, rates, rules), on any width. */
 async function openCard(page, kind) {
   const tog = card(page, kind).locator('.sx-tog');
   if (await tog.isVisible() && await tog.getAttribute('aria-expanded') !== 'true') await tog.click();
@@ -242,6 +242,9 @@ describe('the first card: a round trip from the vault, in money', () => {
     if (!POOL) return t.skip('the pool could not be read from HSK Chain');
     const { page, errors, done } = await arb('desktop', 'en');
     const hunt = card(page, 'hunt');
+    // The details sit behind "더 보기" on a wide panel too (changed on purpose: the cards stood half empty).
+    await hunt.locator('.sx-tog').waitFor({ timeout: 30_000 });
+    await openCard(page, 'hunt');
     await hunt.locator('.sx-trip').waitFor({ timeout: 30_000 });
     assert.match(await hunt.locator('.sx-now > b').innerText(), /^−1\.9\d%$/, 'the pool 2% under the exchange is a gap of −1.96%');
     assert.match(await hunt.locator('.sx-side').innerText(), /HSKSwap is cheaper/);

@@ -3169,10 +3169,6 @@ a.aip-onchain:hover { background: color-mix(in srgb, #8b3fe0 17%, var(--bg)); }
 /* The list keeps the place the app gives it: the browser does not move it when something above settles. */
 .tdock-body { overflow-anchor: none; }
 /* A tall window gets a tall panel: the columns stand whole, without scrolling. At 900 and under the old rules stand. */
-@media (min-height: 1000px) and (min-width: 1001px) {
-  .tdock.venue-cex { height: clamp(360px, 46vh, 660px); }
-  .tdock.venue-dex { height: clamp(300px, 32vh, 580px); }
-}
 
 /* the bar over the columns, ONE row where it fits (round 9): which side, the period, the stake and what just holding
    it would be (said once, for every row under it). The side's caption is the first half of the board's one line. */
@@ -3768,11 +3764,11 @@ a.aip-onchain:hover { background: color-mix(in srgb, #8b3fe0 17%, var(--bg)); }
 }
 
 /* ==========================================================================================================
-   A short window (a laptop): the area under the chart is not a small box with its own scroll. The chart keeps a
-   good height, the panel under it stands at its full height, and the page scrolls with the window's own scrollbar.
-   On a tall window (1000px and up) the chart and the panel still share one screen, as before.
+   Every desktop window: the area under the chart is not a box of a fixed height (with its own scroll, or empty below
+   the columns on a tall window). The chart keeps a good height, the panel under it stands at its full height, and the
+   page scrolls with the window's own scrollbar. A tall window gives the extra room to the chart.
    ========================================================================================================== */
-@media (max-height: 999px) and (min-width: 1001px) {
+@media (min-width: 1001px) {
   .main:has(> .trade-page) { height: auto; min-height: 0; }
   .trade-page { display: block; }
   .trade-main { overflow: visible; }
@@ -3785,6 +3781,9 @@ a.aip-onchain:hover { background: color-mix(in srgb, #8b3fe0 17%, var(--bg)); }
   .md-empty, .md-tab { min-height: 280px; }
   /* the bar with the side and the period stays in reach while the page scrolls under the top bar */
   .vn-bar { top: 60px; }
+}
+@media (min-height: 1000px) and (min-width: 1001px) {
+  .chart-wrap, .chart-empty { height: clamp(380px, 58vh, 760px); }
 }
 
 /* ---------- round 9, team A: the chat's AI state, the answer as it is written, the approvals tray ---------- */
@@ -3931,4 +3930,19 @@ a.aip-onchain:hover { background: color-mix(in srgb, #8b3fe0 17%, var(--bg)); }
   /* a phone: the count and the waiting question fit on one line; the tab bar below carries the rest */
   .ab-run { display: none; }
   .ab-sum, .ab-ask { height: 32px; }
+}
+
+/* ---------- the board's rows and the arbitrage cards on a wide panel ---------- */
+/* Each row's main action is a tonal button: one solid blue action per view (the mix), not twelve. */
+.hz-row .hz-act.b-primary { background: var(--accent-tint); color: var(--accent-ink); box-shadow: none; }
+.hz-row .hz-act.b-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 16%, var(--bg)); }
+@container dock (min-width: 700px) {
+  .sx-cards { grid-template-rows: auto auto auto auto auto auto; }
+  .sx-card { position: relative; }
+  .sx-card > header { padding-right: 84px; }
+  .sx-tog { position: absolute; top: 12px; right: 12px; display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 6px 0 10px; border: 0; border-radius: 8px; background: none; font-size: 13px; font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+  .sx-tog:hover { background: var(--hover); color: var(--ink-title); }
+  .sx-tog svg { transition: transform var(--d2) var(--ease); }
+  .sx-card.open .sx-tog svg { transform: rotate(180deg); }
+  .sx-card:not(.open) :is(.sx-pick, .sx-trip, .sx-rates, .sx-rec, .sx-more, .sx-num > .sx-sub, .sx-now > .rs) { display: none; }
 }

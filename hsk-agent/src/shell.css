@@ -96,11 +96,6 @@ html[data-vt='screen'] .main > .screen-keep > .page { view-transition-name: m-ma
 /* The Gate chip's second place (in the numbers' row) shows only in the layout above. */
 .mh-dex-row { display: none; }
 
-/* A tall window: the HSKSwap side is now the first one and its pool strip is folded, so its panel under the chart is
-   as tall as the exchange side's (the columns stand whole without a scroll of their own, as they did there). */
-@media (min-height: 1000px) and (min-width: 1001px) {
-  .tdock.venue-dex { height: clamp(360px, 46vh, 660px); }
-}
 
 /* ==========================================================================================================
    Round 10, team T: the first agent above the fold on a short wide window and on a phone.

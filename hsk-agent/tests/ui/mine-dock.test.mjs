@@ -114,12 +114,14 @@ describe('My agents under the chart: a portfolio in three zones', () => {
     await done();
   });
 
-  test('2000x1100 with eight agents: the list scrolls inside its own zone and every agent keeps its controls', async () => {
+  test('2000x1100 with eight agents: the panel stands at its full height and every agent keeps its controls', async () => {
     const { page, errors, done } = await openTab({ view: 'wide', hired: EIGHT });
     assert.equal(await page.locator('.md-row').count(), 8);
     assert.equal(await page.locator('.md-row .md-del').count(), 8);
     assert.equal(await page.locator('.tdock-body').evaluate((el) => el.scrollHeight <= el.clientHeight + 1), true);
-    assert.equal(await page.locator('.md-agents').evaluate((el) => el.scrollHeight > el.clientHeight && getComputedStyle(el).overflowY === 'auto'), true, 'the agents zone scrolls');
+    // Changed on purpose: the panel under the chart is as tall as what it holds on every desktop window (a fixed
+    // height left a tall window half empty), so the eight stand whole and the page scrolls, not a box inside it.
+    assert.equal(await page.locator('.md-agents').evaluate((el) => el.scrollHeight <= el.clientHeight + 1), true, 'the agents zone holds all eight');
     assert.equal(await page.locator('.md-more:visible').count(), 0, 'eight fit the list: no "more" link here');
     // Rows are one consistent shape: the same left edge and width.
     const rows = await page.locator('.md-row').evaluateAll((els) => els.map((el) => { const r = el.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.width)]; }));
