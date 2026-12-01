@@ -19,6 +19,30 @@ Log in with a wallet on HSK Chain. Without one, the whole app works as a demo th
 
 한국어: [README.ko.md](README.ko.md)
 
+## The vault contract: what the agent can and cannot do
+
+Source: [`MoaVault.sol`](hsk-agent/contracts/src/MoaVault.sol) (576 lines) and
+[`MoaVaultFactory.sol`](hsk-agent/contracts/src/MoaVaultFactory.sol), both verified on HSK Chain's explorer:
+[factory v3](https://hsk.blockscout.com/address/0x57669b1ff8e4c8ee9770b857eee35c6c3080eade?tab=contract) ·
+[the funded vault](https://hsk.blockscout.com/address/0xCe9Efcf1D4b698DEa245221654bac35cbD64EcB6?tab=contract).
+
+| | Who | Where in the code |
+| --- | --- | --- |
+| Withdraw | the owner only | `withdraw` is `onlyOwner` |
+| Trade | the agent key only, on listed coins, within the owner's session (expiry, coins, most per trade) | `trade` / `tradeFor`; `setSession`, `setMarket` |
+| How much | at most the per-trade and daily limits the owner set | `setLimits`; errors `TradeTooLarge`, `DailyCapExceeded` |
+| At what price | never worse than a floor read from the pool's 10-minute average | `minOutFloor`; error `SlippageTooLoose` |
+| Stop-loss | anyone can trigger it once a position is down by the owner's percentage | `stopOut` (no permission check), `setStopLoss` |
+| Pause | the owner, at any time | `setPaused` |
+
+**Check it yourself:** the public vault page sends six calls to the real vault as the agent key (simulated, nothing
+is sent): withdrawal, an oversized trade, an unlisted coin, a bad price and a stranger are refused by the contract; a
+normal trade passes. https://grabitmoa.onrender.com/?vault=0xCe9Efcf1D4b698DEa245221654bac35cbD64EcB6
+
+**Tested:** Foundry 20 tests (5 invariants, 99.2% line coverage of `MoaVault`), fork tests against the real HSKSwap
+pools (289 checks), a fork fuzz test, Slither with no high finding ([`contracts/audit/`](hsk-agent/contracts/audit)).
+**Not audited.**
+
 ## Status (1 Dec 2026)
 
 | Part | State |
