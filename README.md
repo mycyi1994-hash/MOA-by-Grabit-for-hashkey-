@@ -178,7 +178,8 @@ moves to a new one from the app (three steps, two wallet confirmations). [`docs/
     mix (the coin's default 60%, a mid-term agent 30%, Moa AI 10%, chosen by a fixed rule, never from results), each
     ending in "see more". A switch shows the same list as DEX strategies (they trade on HSKSwap from the vault) or
     CEX strategies (they would trade on the HashKey exchange; the API key is asked for when one is started).
-  - On HSKSwap: the pool's liquidity in blocks and six ready-made liquidity strategies.
+  - On the DEX side, under the columns: six ready-made liquidity strategies. Start opens the liquidity studio on
+    HSKSwap with that strategy picked; the liquidity comes from the user's own wallet.
 - **Arbitrage.** A tab under the chart with three cards. (1) Buy cheap on HSKSwap and sell back: the gap between the
   pool and HashKey Global now, and for $10/$50/$100 what is left after a round trip if the gap closes; the "spread
   hunter" agent can be hired from the card and trades from the vault (it buys only when the gap clears costs and the
@@ -196,8 +197,9 @@ moves to a new one from the app (three steps, two wallet confirmations). [`docs/
   (`gradeAll` in `src/aiPilot.ts`).
 - **Agent market.** Three tabs. Recommended: Moa's default and Moa AI. Marketplace: every agent, filtered by coin,
   long / mid / short term, list (default, classics, lab) and search. People-made: a ranking. One card per agent: a
-  mark, a plain one-line rule, and what 1,000,000 won (or $1,000) given to it would be now, with just holding the
-  coin under it, for 3 months, 1 year or 3 years. Moa's own agents are grouped, not ranked: the default, the ones
+  mark, a name, and what 1,000,000 won (or $1,000) given to it would be now, for 3 months, 1 year or 3 years, over a
+  curve that draws just holding the coin as a dashed line. On the DEX side the six liquidity strategies
+  are listed too. Moa's own agents are grouped, not ranked: the default, the ones
   that beat holding, the calmer ones, classics, and a lab for experimental short-term agents (with a warning). Agents come from published research (each cites its
   paper), classic rules, short-term versions on 1h/4h candles, and agents other people made and shared.
 - **Make an agent.** Four short steps (coin, starting point, when to buy and sell, name), with the past result
