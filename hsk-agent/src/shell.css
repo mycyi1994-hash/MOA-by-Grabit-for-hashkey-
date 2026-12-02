@@ -1,7 +1,7 @@
 /* ==========================================================================================================
    Team F, round 9: the first screen, the app shell and the flows. One file of its own (imported by App.tsx), so it
    merges as one: the promise line, the sidebar vault button, the phone's "More" tab and sheet, the login note, the
-   hire sheet's amount checks, the info toast, the chart's wheel hint, the heatmap overlay, and the first screen at
+   hire sheet's amount checks, the info toast, the chart's wheel hint, and the first screen at
    1210x935 (a shorter chart in a narrow middle column, a tighter market header).
    ========================================================================================================== */
 
@@ -50,16 +50,6 @@ button.vault-mini.active { background: var(--select); }
 .chart-wheel-hint { position: absolute; z-index: 6; top: 10px; left: 50%; transform: translateX(-50%); max-width: calc(100% - 24px); padding: 6px 12px; border-radius: 999px; background: rgba(31, 31, 31, .88); color: #fff; font-size: 12.5px; font-weight: 600; text-align: center; pointer-events: none; animation: fade-in var(--d2) linear backwards; }
 .pool-switch.on { background: var(--hover); border-color: var(--ink-3); }
 
-/* ---------- the heatmap: nanotradingclub's dark chart full width over the page, with its own close ---------- */
-.heat-ov { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; gap: 8px; padding: 12px 16px 16px; background: #0a0c10; animation: fade-in var(--d2) linear backwards; }
-.heat-ov-head { flex: none; display: flex; align-items: center; gap: 16px; color: #e8eaed; }
-.heat-ov-head b { font-size: 15px; font-weight: 700; }
-.heat-ov-head a { font-size: 13px; color: #8ab4f8; }
-.heat-ov-head .heat-ov-close { margin-left: auto; }
-.heat-ov .nano-wrap, .heat-ov .chart-empty { flex: 1; height: auto; min-height: 0; border-radius: 10px; }
-.heat-ov .nano-note, .heat-ov .nano-note b { color: #e8eaed; }
-.heat-ov .nano-note a { color: #8ab4f8; }
-.heat-ov .nano-note p { color: #bdc1c6; }
 
 /* ---------- the market kept out of sight while an agent it opened is on the trade screen ---------- */
 .screen-keep[hidden] { display: none !important; }

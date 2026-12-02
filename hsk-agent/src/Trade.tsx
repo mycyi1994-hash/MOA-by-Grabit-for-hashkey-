@@ -7,7 +7,7 @@ import { EXPLORER, POOLS, poolDetail, type PoolDetail } from './dex.ts';
 import RecentSwaps from './RecentSwaps.tsx';
 import { ASSETS, type Asset } from './intent.ts';
 import { fmtPrice, type Quote } from './market.ts';
-import { FillSwitch, HeatOverlay, HeatSwitch, PoolRange, PoolSwitch, useNanoChart } from './ChartExtras.tsx';
+import { FillSwitch, HeatSwitch, NanoChart, PoolRange, PoolSwitch, useNanoChart } from './ChartExtras.tsx';
 import LpStudio from './LpStudio.tsx';
 import { defaultPlan, type LpPlan } from './lp.ts';
 import { strategyPlan } from './lpStrategies.ts';
@@ -1135,11 +1135,11 @@ function CexPanel({ market, setMarket, asset, dexPrice, venueTabs, selId, setSel
           <IntervalBar list={CEX_IV} value={interval} set={pickIv} label={(v) => s.ivLabel[v]} />
           <IndMenu on={inds} toggle={toggleInd} />
           <HeatSwitch on={heatOn} state={nano} toggle={() => setHeatOn((v) => !v)} />
-          {trades && own.count > 0 && !sel && <FillSwitch on={trades.on} count={own.count} toggle={trades.toggle} />}
+          {trades && own.count > 0 && !sel && !heatOn && <FillSwitch on={trades.on} count={own.count} toggle={trades.toggle} />}
           {sel ? <BacktestChip a={sel} replay={replay} onClose={() => setSel(null)} /> : <span className="live"><span className="live-dot" /> {s.live} · HashKey Global</span>}
         </div>
-        {heatOn && <HeatOverlay base={market.base} interval={interval} state={nano} onClose={() => setHeatOn(false)} />}
-        {candles.length ? <CandleChart candles={candles} inds={inds} onOlder={more} study={study} fills={sel ? undefined : own.fills} until={replay.cursor ?? undefined} range={shown ? { from: shown.from - LEAD_DAYS * 86_400, key: `${shown.id}-${period}-${shown.days}` } : undefined} resetKey={key} /> : err ? <div className="chart-empty"><StateBox title={s.errChart} text={s.errChartText} retry={s.retry} onRetry={retry} /></div> : <div className="chart-empty loading" role="status"><span className="spin" aria-hidden />{s.loadingCandles}</div>}
+        {/* The heatmap takes the candles' place in the chart card; switching it off brings the candles back. */}
+        {heatOn ? <NanoChart base={market.base} interval={interval} state={nano} /> : candles.length ? <CandleChart candles={candles} inds={inds} onOlder={more} study={study} fills={sel ? undefined : own.fills} until={replay.cursor ?? undefined} range={shown ? { from: shown.from - LEAD_DAYS * 86_400, key: `${shown.id}-${period}-${shown.days}` } : undefined} resetKey={key} /> : err ? <div className="chart-empty"><StateBox title={s.errChart} text={s.errChartText} retry={s.retry} onRetry={retry} /></div> : <div className="chart-empty loading" role="status"><span className="spin" aria-hidden />{s.loadingCandles}</div>}
       </section>
 
       <Dock venue="cex" coin={market.base} onLp={lp && market.base === asset ? (x) => lp.setPlan(x ? { ...defaultPlan(asset), ...strategyPlan(x) } : defaultPlan(asset)) : undefined} mine={mine?.node} mineCount={mine?.count} mineAsks={mine?.asks} onBuild={() => onBuild(market.base)} list={list} failed={failed} sel={sel} shown={shown} period={period} setPeriod={setPeriod} busy={busy} cursor={replay.cursor} onRetry={reloadAgents} onSelect={setSel} onHire={onHire} onAsk={onAsk} />
