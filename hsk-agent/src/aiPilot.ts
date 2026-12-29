@@ -40,7 +40,7 @@ export const LIMITS: Limits = { band: BAND, step: STEP, cut: CUT };
 /** How long one model call may take before it counts as failed. */
 export const CALL_MS = 90_000;
 export const COINS: Asset[] = ['BTC', 'ETH', 'HSK'];
-/** The HashKey Global market whose candles each coin's snapshot reads (the same ones the coin's other agents read). */
+/** The market whose candles each coin's snapshot reads, by its name in Moa (the same ones the coin's other agents read; src/cex.ts). */
 export const AI_MARKET: Record<Asset, string> = { BTC: 'BTCUSDT-PERPETUAL', ETH: 'ETHUSDT-PERPETUAL', HSK: 'HSKUSDT' };
 /** What the pool trades cost in the paper result: the HSKSwap fee on each change of share (price impact is not counted). */
 export const PAPER_FEE = 0.003;

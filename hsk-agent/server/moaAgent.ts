@@ -112,7 +112,7 @@ export const showsWeather = (history: ChatTurn[]) => history.some((t) => t.role 
 const tools: Anthropic.Beta.BetaTool[] = [
   {
     name: 'get_market',
-    description: 'Live prices: HSKSwap pool prices on HSK Chain (HSK, ETH, BTC vs USDT) with the gap to Gate spot, the HashKey Global BTC/USDT perpetual, and the vault of the logged-in user when there is one: its USDT, each coin it holds with what that cost and what it is worth now, the limits the owner set (a missing limit means none), the stop-loss (in basis points) and whether trading is locked (paused). Use it for questions about positions and profit or loss. It also gives the depth of each HSKSwap pool, read from the chain: how many USDT move the pool price by 1, 2 and 5 percent either way, and how far a buy of 10, 100 or 1000 USDT moves it; use it when asked how big an order the pool can take or how thin it is. And the on-chain flow of the HSK pool (buys and sells in USD over 24 hours and 7 days, which side leans, the largest swap) with its liquidity within 2% now and a day ago; it is a live reading, not a tested signal. And the exchange book for BTC and ETH, from nanotradingclub (nine exchanges added together, not HSK Chain and not HashKey): the thickest stacks of resting orders within 8 percent under the price (buy walls) and over it (sell walls) with their size in USD and distance in percent, and forced liquidations in USD over the last hour and 24 hours, split into long and short positions closed. A field that is null or missing was not available: say so rather than guess.',
+    description: 'Live prices: HSKSwap pool prices on HSK Chain (HSK, ETH, BTC vs USDT) with the gap to Gate spot, the HashKey Global BTC/USDT spot price, and the vault of the logged-in user when there is one: its USDT, each coin it holds with what that cost and what it is worth now, the limits the owner set (a missing limit means none), the stop-loss (in basis points) and whether trading is locked (paused). Use it for questions about positions and profit or loss. It also gives the depth of each HSKSwap pool, read from the chain: how many USDT move the pool price by 1, 2 and 5 percent either way, and how far a buy of 10, 100 or 1000 USDT moves it; use it when asked how big an order the pool can take or how thin it is. And the on-chain flow of the HSK pool (buys and sells in USD over 24 hours and 7 days, which side leans, the largest swap) with its liquidity within 2% now and a day ago; it is a live reading, not a tested signal. And the exchange book for BTC and ETH, from nanotradingclub (nine exchanges added together, not HSK Chain and not HashKey): the thickest stacks of resting orders within 8 percent under the price (buy walls) and over it (sell walls) with their size in USD and distance in percent, and forced liquidations in USD over the last hour and 24 hours, split into long and short positions closed. A field that is null or missing was not available: say so rather than guess.',
     input_schema: { type: 'object', properties: {}, additionalProperties: false },
     strict: true,
   },
@@ -156,7 +156,7 @@ const tools: Anthropic.Beta.BetaTool[] = [
     description: 'Show the user one agent to hire, picked by the app rule: only agents that can trade on HSKSwap, the coin asked about, the user risk level, then the smallest worst drop in the backtest. Returns the pick and three alternatives with their backtest numbers.',
     input_schema: {
       type: 'object',
-      properties: { coin: { type: 'string', enum: ['HSK', 'ETH', 'BTC', 'SOL', 'XRP', 'BNB', 'DOGE', 'any'], description: 'The coin the user means; "any" when they did not name one' } },
+      properties: { coin: { type: 'string', enum: ['HSK', 'ETH', 'BTC', 'SOL', 'XRP', 'DOGE', 'any'], description: 'The coin the user means; "any" when they did not name one' } },
       required: ['coin'],
       additionalProperties: false,
     },
@@ -252,7 +252,7 @@ async function poolDepths() {
 }
 
 export async function marketSnapshot(cfg: ExecConfig) {
-  const [quotes, perp, vault, depth, book, chain] = await Promise.all([
+  const [quotes, btc, vault, depth, book, chain] = await Promise.all([
     loadQuotes(),
     cex.ticker().then((t) => ({ last: t.last, change24hPct: +((t.last / t.open - 1) * 100).toFixed(2) })).catch((e: unknown) => ({ unavailable: String(e) })),
     vaultStatus(cfg).catch((e: unknown) => ({ configured: false, error: String(e) })),
@@ -262,7 +262,7 @@ export async function marketSnapshot(cfg: ExecConfig) {
   ]);
   return {
     hskswap: quotes.map((q) => ({ asset: q.asset, poolPriceUsd: q.pool ?? null, gateSpotUsd: q.exchange ?? null, gapPct: q.gap !== undefined ? +(q.gap * 100).toFixed(2) : null })),
-    hashkeyGlobalBtcPerp: perp,
+    hashkeyGlobalBtcSpot: btc,
     vault,
     poolDepth: depth,
     hskOnchain: onchainForModel(chain),

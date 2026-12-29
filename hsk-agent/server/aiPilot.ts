@@ -95,7 +95,7 @@ export const POOL_RECORD_MAX_MS = 60 * 60_000, FLOW_MAX_MS = 3 * 3_600_000;
 /** One attempt at the pool may take this long: two attempts and the pause fit well inside SNAPSHOT_MS. */
 const POOL_TRY_MS = 12_000;
 
-/** The snapshot from live sources: HashKey Global candles, the HSKSwap pool against the exchange, the HSK pool's flow. */
+/** The snapshot from live sources: the coin's candles (src/cex.ts), the HSKSwap pool against the exchange, the HSK pool's flow. */
 export async function liveSnapshot(asset: Asset, prev: number | null, now = Date.now()): Promise<ReturnType<typeof buildSnapshot>> {
   const m = cex.MARKETS.find((x) => x.symbol === AI_MARKET[asset]);
   if (!m) return { ok: false, why: 'noData' };

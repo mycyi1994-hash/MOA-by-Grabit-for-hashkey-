@@ -879,24 +879,22 @@ function focusOf(fx: FillFocus | null | undefined, coin: string, fills: ChartFil
   return m && fx ? { time: m.time, key: String(fx.n), id: m.id } : undefined;
 }
 
-/* ---------- CEX: HashKey Global BTC/USDT perpetual ---------- */
+/* ---------- CEX: one coin's exchange market (src/cex.ts) ---------- */
 
-/** Live market data for one HashKey Global market. A failed poll keeps the last numbers; the next poll catches up. */
+/** Live market data for one market. A failed poll keeps the last numbers; the next poll catches up. */
 function useCex(m: cex.Market) {
   const [t, setT] = useState<cex.Ticker | null>(null);
-  const [mi, setMi] = useState<{ mark: number; index: number } | null>(null);
 
   useEffect(() => {
     let alive = true;
-    setT(null); setMi(null);
+    setT(null);
     const fast = () => { cex.ticker(m).then((x) => alive && setT(x)).catch(() => undefined); };
-    const slow = () => { if (m.kind === 'perp') cex.markAndIndex(m).then((x) => alive && setMi(x)).catch(() => undefined); };
-    fast(); slow();
-    const a = setInterval(fast, 4000), b = setInterval(slow, 10000);
-    return () => { alive = false; clearInterval(a); clearInterval(b); };
+    fast();
+    const a = setInterval(fast, 4000);
+    return () => { alive = false; clearInterval(a); };
   }, [m.symbol]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { t, mi };
+  return t;
 }
 
 /** A backtest for the chart: the rule's lines, the buys and sells pinned to the candle that holds that day's close, the holding days. */
@@ -1008,33 +1006,29 @@ function MarketPicker({ value, onChange }: { value: cex.Market; onChange: (m: ce
       <button key={m.symbol} role="option" aria-selected={m.symbol === value.symbol} className={`mk-row${m.symbol === value.symbol ? ' on' : ''}`}
         onClick={() => { onChange(m); setOpen(false); setQ(''); }}>
         <CoinMark base={m.base} />
-        <span className="mk-name"><b>{m.base}</b><small>{m.kind === 'perp' ? s.perpetual : s.spotTag}</small></span>
+        <span className="mk-name"><b>{m.base}</b><small>{m.base}/{m.quote}</small></span>
         <span className="mk-px">{x ? px(x.last) : '—'}</span>
         <span className={`mk-chg ${chg === undefined ? '' : chg >= 0 ? 'pos' : 'neg'}`}>{chg === undefined ? '' : `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}%`}</span>
       </button>
     );
   };
-  const perps = list.filter((m) => m.kind === 'perp'), spots = list.filter((m) => m.kind === 'spot');
 
   return (
     <div className="mk-picker" ref={ref}>
       <button className="pair mk-trigger" aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
         <CoinMark base={value.base} big />
         <div>
-          <div className="pair-name">{value.base}/USDT <span className="tag">{value.kind === 'perp' ? s.perpetual : s.spotTag}</span>
+          <div className="pair-name">{value.base}/{value.quote} <span className="tag">{s.spotTag}</span>
             <svg className="mk-caret" width="12" height="12" viewBox="0 0 12 12" aria-hidden><path d="M3 4.5 6 7.5l3-3" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
           </div>
-          <div className="muted">{value.kind === 'perp' ? s.usdtMargined : s.spotSub}</div>
+          <div className="muted">{s.spotSub(value.from === 'gate' ? 'Gate' : 'HashKey Global')}</div>
         </div>
       </button>
       {open && (
         <div className="mk-pop" role="listbox" aria-label={s.marketSearch}>
           <input ref={search} className="mk-search" value={q} onChange={(e) => setQ(e.target.value)} placeholder={s.marketSearch} aria-label={s.marketSearch} />
           <div className="mk-list">
-            {perps.length > 0 && <div className="mk-group">{s.perpsLabel}</div>}
-            {perps.map(row)}
-            {spots.length > 0 && <div className="mk-group">{s.spotsLabel}</div>}
-            {spots.map(row)}
+            {list.map(row)}
           </div>
         </div>
       )}
@@ -1080,7 +1074,7 @@ function CexPanel({ market, setMarket, asset, dexPrice, venueTabs, selId, setSel
   const { t: s } = useT();
   const [interval, setIv] = useState<cex.Interval>(() => stored('moa.iv', CEX_IV, '4h'));
   const pickIv = (v: cex.Interval) => { setIv(v); save('moa.iv', v); };
-  const { t, mi } = useCex(market);
+  const t = useCex(market);
   const [inds, toggleInd] = useStoredInds();
   const { list, failed, retry: reloadAgents } = useMarketAgents('cex', market, asset);
   const sel = list?.find((a) => a.id === selId) ?? null;
@@ -1099,7 +1093,6 @@ function CexPanel({ market, setMarket, asset, dexPrice, venueTabs, selId, setSel
   const replay = useReplay(study ? shown : null);
   const chg = t ? (t.last / t.open - 1) * 100 : 0;
   const up = chg >= 0;
-  const perp = market.kind === 'perp';
   const gap = dexPrice !== undefined && t ? dexPrice / t.last - 1 : undefined;
   // The heatmap is nanotradingclub's own chart; it starts off every time and nothing of it loads until switched on.
   const [heatOn, setHeatOn] = useState(false);
@@ -1122,8 +1115,6 @@ function CexPanel({ market, setMarket, asset, dexPrice, venueTabs, selId, setSel
           {venueTabs}
         </div>
         <div className="mh-stats">
-          {perp && <Stat label={s.mark} value={mi ? px(mi.mark) : '—'} />}
-          {perp && <Stat label={s.index} value={mi ? px(mi.index) : '—'} />}
           <Stat label={s.high24h} value={t ? px(t.high) : '—'} />
           <Stat label={s.low24h} value={t ? px(t.low) : '—'} />
           <Stat label={s.vol24h} value={t ? `${compact(t.volBase)} ${market.base}` : '—'} />
@@ -1136,7 +1127,7 @@ function CexPanel({ market, setMarket, asset, dexPrice, venueTabs, selId, setSel
           <IndMenu on={inds} toggle={toggleInd} />
           <HeatSwitch on={heatOn} state={nano} toggle={() => setHeatOn((v) => !v)} />
           {trades && own.count > 0 && !sel && !heatOn && <FillSwitch on={trades.on} count={own.count} toggle={trades.toggle} />}
-          {sel ? <BacktestChip a={sel} replay={replay} onClose={() => setSel(null)} /> : <span className="live"><span className="live-dot" /> {s.live} · HashKey Global</span>}
+          {sel ? <BacktestChip a={sel} replay={replay} onClose={() => setSel(null)} /> : <span className="live"><span className="live-dot" /> {s.live} · {market.from === 'gate' ? 'Gate' : 'HashKey Global'}</span>}
         </div>
         {/* The heatmap takes the candles' place in the chart card; switching it off brings the candles back. */}
         {heatOn ? <NanoChart base={market.base} interval={interval} state={nano} /> : candles.length ? <CandleChart candles={candles} inds={inds} onOlder={more} study={study} fills={sel ? undefined : own.fills} until={replay.cursor ?? undefined} range={shown ? { from: shown.from - LEAD_DAYS * 86_400, key: `${shown.id}-${period}-${shown.days}` } : undefined} resetKey={key} /> : err ? <div className="chart-empty"><StateBox title={s.errChart} text={s.errChartText} retry={s.retry} onRetry={retry} /></div> : <div className="chart-empty loading" role="status"><span className="spin" aria-hidden />{s.loadingCandles}</div>}
@@ -1173,7 +1164,7 @@ function DexPanel({ asset, setAsset, market, detail, quotes, venueTabs, selId, s
   const gate = quotes.find((q) => q.asset === asset);
   const gap = gate?.gap;
   // The list is the coin on screen's: the exchange side's market only when it is this coin, else this coin's own market
-  // (its perpetual, or HSK's spot pair), so switching the coin here never lists another coin's agents.
+  // (src/cex.ts), so switching the coin here never lists another coin's agents.
   const coinMarket = market.base === asset ? market : cex.marketBySymbol(DEX_MARKET[asset]);
   const { list, failed, retry: reloadAgents } = useMarketAgents('dex', coinMarket, asset);
   const sel = list?.find((a) => a.id === selId) ?? null;
@@ -1323,7 +1314,7 @@ export default function Trade({ quotes, show, onContext, onAsk, onHire, onBuild,
   const setMarket = (m: cex.Market) => { setMarketState(m); save('moa.market', m.symbol); };
   const [selId, setSelId] = useState<string | null>(at ? null : fresh?.id ?? null);
   const [detail, setDetail] = useState<PoolDetail | null>(null);
-  const ctx: MoaContext = venue === 'cex' ? { venue, label: t.ctxCex(market.base, market.kind === 'perp'), asset: market.base, perp: market.kind === 'perp' } : { venue, label: t.ctxDex(POOLS[asset].symbol), asset, perp: false };
+  const ctx: MoaContext = venue === 'cex' ? { venue, label: t.ctxCex(`${market.base}/${market.quote}`, market.from === 'gate' ? 'Gate' : 'HashKey'), asset: market.base, perp: false } : { venue, label: t.ctxDex(POOLS[asset].symbol), asset, perp: false };
   // Moa sits outside this page; tell it what the user is looking at.
   useEffect(() => { onContext(ctx); }, [ctx.label]); // eslint-disable-line react-hooks/exhaustive-deps
 

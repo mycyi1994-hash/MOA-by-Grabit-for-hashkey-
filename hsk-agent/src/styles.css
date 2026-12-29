@@ -2551,6 +2551,7 @@ button.lps-step-head:hover .lps-step-edit { background: var(--fill-2); color: va
   .sx-lower { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; }
   .sx-funds-row { grid-template-columns: minmax(0, 1fr); }
 }
+.sx-lower > section:only-child { grid-column: 1 / -1; }
 .sx-lower > section { min-width: 0; }
 .sx-lower header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 8px; }
 .sx-lower header b { font-size: 12.5px; font-weight: 700; color: var(--ink-2); }

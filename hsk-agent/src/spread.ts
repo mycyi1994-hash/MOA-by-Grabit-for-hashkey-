@@ -367,7 +367,12 @@ async function gateLast(asset: Asset): Promise<number> {
   if (!(v > 0)) throw new Error('Gate: no price');
   return v;
 }
-const hkSpot = (asset: Asset) => cex.ticker(cex.MARKETS.find((m) => m.kind === 'spot' && m.base === asset) ?? cex.DEFAULT_MARKET).then((t) => { if (!(t.last > 0)) throw new Error('HashKey Global: no price'); return t.last; });
+/** HashKey Global's price for the coin. HSK has no USDT pair there: it is left out and the gap is measured against Gate. */
+const hkSpot = async (asset: Asset) => {
+  const m = cex.MARKETS.find((x) => x.base === asset && x.from === 'hashkey');
+  if (!m) throw new Error(`HashKey Global has no USDT pair for ${asset}`);
+  return (await cex.ticker(m)).last;
+};
 
 /** One live read: the pool (with its depth), HashKey Global and Gate. A source that fails is left out, never guessed. */
 export async function readNow(asset: Asset, now = Date.now()): Promise<{ point: GapPoint; state: PoolState } | null> {

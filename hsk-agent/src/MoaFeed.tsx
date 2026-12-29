@@ -1129,7 +1129,6 @@ function SkyCard({ level, list }: { level: Level; list: Weather[] }) {
       { k: t.rowMa, cells: list.map((w) => ({ text: pct(w.vsMa), cls: sign(w.vsMa) })) },
       { k: t.rowRsi, cells: list.map((w) => ({ text: w.rsi.toFixed(0) })) },
       { k: t.rowVol, cells: list.map((w) => ({ text: `×${w.volRatio.toFixed(2)}` })) },
-      { k: t.rowBasis, cells: list.map((w) => ({ text: pct(w.basis, 3) })) },
     ] : []),
   ].filter((r) => r.cells.some((c) => c.text !== undefined));
   return (

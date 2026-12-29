@@ -17,8 +17,8 @@ export const AGENTS_EVERY_MS = 5 * 60_000;
 export type SetKey = `m:${string}` | `c:${string}`;
 export type Loader = (key: SetKey) => Promise<{ agents: Agent[]; fills: Record<string, FillModel> }>;
 
-/** The market whose pool a coin's DCA buys are costed on (the coin's perpetual, else its spot pair). */
-const marketOf = (asset: string) => cex.MARKETS.find((x) => x.base === asset && x.kind === 'perp') ?? cex.MARKETS.find((x) => x.base === asset);
+/** The market whose pool a coin's DCA buys are costed on (the coin's own). */
+const marketOf = (asset: string) => cex.MARKETS.find((x) => x.base === asset);
 /**
  * The real loader: the same scoring code the browser runs, with the pool read once here and waited for. Throws (so
  * nothing is published) when the pool's depth cannot be had for a coin that has a pool.
