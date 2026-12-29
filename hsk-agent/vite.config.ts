@@ -25,10 +25,11 @@ const HK = { target: 'https://api-glb.hashkey.com', changeOrigin: true, rewrite:
 
 // The stylesheet is written in the pixels measured at a 1440px screen. This turns them into rem (14px = 1rem) so the
 // whole interface grows with the root font size on larger screens (set by media queries in styles.css). Hairlines
-// (under 2px), the root size itself and media queries stay in pixels.
+// (under 2px), the root size itself, media queries and the home page (src/home/, whose canvas measures in pixels) stay in pixels.
 const pxToRem: AcceptedPlugin = {
   postcssPlugin: 'moa-px-to-rem',
   Declaration(decl) {
+    if (decl.source?.input.file?.includes('/src/home/')) return;
     if ((decl.parent as { selector?: string } | undefined)?.selector === 'html' || !decl.value.includes('px')) return;
     decl.value = decl.value.replace(/(\d*\.?\d+)px/g, (m, n: string) => (Number(n) < 2 ? m : `${+(Number(n) / 14).toFixed(4)}rem`));
   },

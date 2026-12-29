@@ -1,12 +1,12 @@
-// What the home page reads: the vault Moa's agent trades from (HSK Chain), its trades (the explorer), prices (the pools
-// and Gate), scored agents and Moa AI's record (Moa's server). Each is asked once a visit however many parts show it,
+// What the home page reads: the vault Moa's agent trades from (HSK Chain), its trades (the explorer), what its contract refuses,
+// prices (the pools and Gate) and scored agents (Moa's server). Each is asked once a visit however many parts show it,
 // and a part whose source does not answer says so or is left out; nothing is filled in.
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { Agent } from '../agents.ts';
-import type { AiFeed } from '../aiPilot.ts';
 import { loadQuotes, type Quote } from '../market.ts';
 import { SHOWCASE_VAULT } from '../routes.ts';
-import type { VaultEvent, VaultSnapshot } from '../vaultRead.ts';
+import type { ProbeResult } from '../vaultProbe.ts';
+import type { VaultEvent } from '../vaultRead.ts';
 
 /** undefined: still asking; null: no answer. */
 export type Read<T> = T | null | undefined;
@@ -15,13 +15,11 @@ function once<T>(ask: () => Promise<T>): () => Promise<T | null> {
   let p: Promise<T | null> | undefined;
   return () => (p ??= ask().catch(() => { p = undefined; return null; }));
 }
-const vaultRead = () => import('../vaultRead.ts');
-export const showcase = once(async (): Promise<VaultSnapshot> => (await vaultRead()).readVault(SHOWCASE_VAULT));
 export type Trade = Extract<VaultEvent, { k: 'trade' }>;
 export const trades = once(async (): Promise<Trade[]> => {
-  const v = await showcase();
-  if (!v) throw new Error('the vault was not read');
-  return (await (await vaultRead()).vaultHistory(v.address, v.owner)).filter((e): e is Trade => e.k === 'trade');
+  const { readVault, vaultHistory } = await import('../vaultRead.ts');
+  const v = await readVault(SHOWCASE_VAULT);
+  return (await vaultHistory(v.address, v.owner)).filter((e): e is Trade => e.k === 'trade');
 });
 export const scored = once(async (): Promise<Agent[]> => {
   // The server scores its lists when it starts, which can take minutes: a visitor to this page does not wait for that.
@@ -29,11 +27,20 @@ export const scored = once(async (): Promise<Agent[]> => {
   if (!got) throw new Error('no scores');
   return got.agents;
 });
-export const aiRecord = once(async (): Promise<AiFeed> => {
-  const r = await fetch('/api/ai/decisions?asset=BTC', { signal: AbortSignal.timeout(15_000) });
-  if (!r.ok) throw new Error(`HTTP ${r.status}`);
-  return (await r.json()) as AiFeed;
-});
+/** The vault test (src/vaultProbe.ts) on the same vault: six simulated calls, nothing sent. Asked once, or `again` when pressed. */
+let tested: Promise<ProbeResult | null> | undefined;
+export function attack(again = false): Promise<ProbeResult | null> {
+  if (!tested || again) {
+    const mine: Promise<ProbeResult | null> = (async () => {
+      const [{ runProbe, strangerFrom }, { chain }] = await Promise.all([import('../vaultProbe.ts'), import('../VaultProbe.tsx')]);
+      return runProbe(chain, SHOWCASE_VAULT, strangerFrom(crypto.getRandomValues(new Uint8Array(20)), [SHOWCASE_VAULT]));
+    })().catch(() => { if (tested === mine) tested = undefined; return null; });
+    tested = mine;
+  }
+  return tested;
+}
+/** The same answer, for a part that only shows it. */
+export const attackOnce = () => attack();
 
 /** A read that starts when `on` (its part of the page is near). */
 export function useRead<T>(ask: () => Promise<T | null>, on = true): Read<T> {
@@ -71,6 +78,17 @@ export function useSeen<T extends Element>(share = 0.35, margin = '0px'): [RefOb
     return () => io.disconnect();
   }, [seen, share, margin]);
   return [ref, seen];
+}
+
+/** Whether the window matches, now and as it changes. */
+export function useNarrow(query: string): boolean {
+  const [on, setOn] = useState(() => matchMedia(query).matches);
+  useEffect(() => {
+    const m = matchMedia(query), f = () => setOn(m.matches);
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, [query]);
+  return on;
 }
 
 export const dollars = (v: number) => `$${v.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })}`;
