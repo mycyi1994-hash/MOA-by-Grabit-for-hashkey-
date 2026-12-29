@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { SHOWCASE_VAULT, agentAt, tradeUrl, urlFor, viewAt } from './routes.ts';
+import { SHOWCASE_VAULT, agentAt, atHome, tradeUrl, urlFor, viewAt } from './routes.ts';
 
 test('each screen has its own address, and the address opens it again', () => {
   const at = { pathname: '/', search: '' };
@@ -44,4 +44,12 @@ test('one agent open on the trade screen has an address, and the address opens i
   assert.equal(agentAt('#trade?side=cex'), null);
   // A share link's query stays.
   assert.equal(tradeUrl({ pathname: '/', search: '?agent=s1' }, { id: 'x-BTC', side: 'dex' }), '/?agent=s1#trade?agent=x-BTC');
+});
+
+test('the bare address is the home page; every screen, page and shared link opens the app', () => {
+  assert.equal(atHome('', ''), true);
+  assert.equal(atHome('', '#'), true);
+  assert.equal(atHome('?utm_source=x', ''), true);
+  for (const h of ['#trade', '#market', '#mine', '#build', '#trust', '#trade?agent=daily-BTC', '#nope']) assert.equal(atHome('', h), false, h);
+  for (const q of ['?vault', `?vault=${SHOWCASE_VAULT}`, '?trust', '?agent=abc', '?cexcard', '?cexstart=arb2:ETH']) assert.equal(atHome(q, ''), false, q);
 });

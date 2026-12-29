@@ -12,20 +12,20 @@ import { callAs, codeAt } from './dex.ts';
 import { blockText } from './readStamp.ts';
 import { ProbeError, runProbe, strangerFrom, usdOf, type AttemptId, type ProbeChain, type ProbeResult, type Refusal, type Row } from './vaultProbe.ts';
 
-const ORDER: AttemptId[] = ['withdraw', 'overLimit', 'unlisted', 'badPrice', 'stranger', 'normal'];
+export const ORDER: AttemptId[] = ['withdraw', 'overLimit', 'unlisted', 'badPrice', 'stranger', 'normal'];
 const usd = (v: bigint) => { const n = usdOf(v); return `$${n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`; };
 /** The app's one line to the node (src/dex.ts): its limiter, its node. */
-const chain: ProbeChain = { code: (a) => codeAt(a), call: (tx, block) => callAs(tx, block) };
+export const chain: ProbeChain = { code: (a) => codeAt(a), call: (tx, block) => callAs(tx, block) };
 
 /** What was tried, with the amounts once they are known. */
-function tried(t: Strings, r: Row): string {
+export function tried(t: Strings, r: Row): string {
   if (r.id === 'withdraw' && r.usdt !== undefined) return t.vpTryWithdraw(usd(r.usdt));
   if (r.id === 'overLimit' && r.usdt !== undefined && r.cap !== undefined) return t.vpTryOver(usd(r.usdt), usd(r.cap));
   if (r.id === 'normal' && r.usdt !== undefined && r.symbol) return t.vpTryNormal(usd(r.usdt), r.symbol);
   return t.vpTry[r.id];
 }
 /** The contract's error in plain words. */
-function why(t: Strings, e: Refusal): string {
+export function why(t: Strings, e: Refusal): string {
   if (!e.name) return t.vpWhyNone;
   if (e.name === 'TradeTooLarge' && e.args[1]) return t.vpWhyTooLarge(usd(BigInt(e.args[1])));
   if (e.name === 'DailyCapExceeded' && e.args[1]) return t.vpWhyDaily(usd(BigInt(e.args[1])));
@@ -33,9 +33,9 @@ function why(t: Strings, e: Refusal): string {
   return t.vpWhy[e.name] ?? t.vpWhyOther;
 }
 
-type Look = 'refused' | 'passed' | 'leak' | 'held' | 'untested';
+export type Look = 'refused' | 'passed' | 'leak' | 'held' | 'untested';
 /** How a row reads: for the control a refusal is "not right now" and a pass is good; for the rest it is the other way round. */
-const lookOf = (r: Row): Look => (r.outcome.kind === 'untested' ? 'untested' : r.outcome.kind === 'refused' ? (r.attack ? 'refused' : 'held') : r.attack ? 'leak' : 'passed');
+export const lookOf = (r: Row): Look => (r.outcome.kind === 'untested' ? 'untested' : r.outcome.kind === 'refused' ? (r.attack ? 'refused' : 'held') : r.attack ? 'leak' : 'passed');
 
 function ResultRow({ r }: { r: Row }) {
   const { t } = useT();

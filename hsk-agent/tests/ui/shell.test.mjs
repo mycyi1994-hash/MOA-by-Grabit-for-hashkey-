@@ -10,7 +10,7 @@
 //    the builder's saved agents can be hired (the save button no longer narrates where it is stored).
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BASE, close, go, launch, noOverflow, open } from './helpers.mjs';
+import { BASE, close, go, launch, noOverflow, open, APP, SEED } from './helpers.mjs';
 
 after(close);
 
@@ -18,12 +18,12 @@ const SHOWCASE = '0xCe9Efcf1D4b698DEa245221654bac35cbD64EcB6';
 const OWNER_SIZE = { width: 1210, height: 935 };
 
 /** A page at a window size and language, with storage set before the app starts. */
-async function openAt(viewport, lang = 'ko', storage = {}, path = '/') {
+async function openAt(viewport, lang = 'ko', storage = {}, path = APP) {
   const ctx = await (await launch()).newContext({ viewport });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(BASE + '/');
+  await page.goto(BASE + SEED);
   await page.evaluate((s) => { localStorage.clear(); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, { 'moa.lang': lang, 'moa.level': 'some', ...storage });
   // A new document even when only the hash differs (a hash change alone keeps the app as it was loaded).
   await page.goto('about:blank');

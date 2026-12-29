@@ -7,7 +7,8 @@ import { more } from './ruleText.ts';
 import { BASKET_HOW } from './quantText.ts';
 import { euro, finalSound, hasFinal, iga as igaRead } from './korean.ts';
 
-export type Lang = 'en' | 'ko';
+import { initialLang, saveLang, type Lang } from './lang.ts';
+export { initialLang, saveLang, type Lang };
 
 
 /** Korean particles: 을/를 and 이/가 by whether the word is read ending in a consonant (Latin acronyms and numbers as read aloud: src/korean.ts). */
@@ -1139,7 +1140,7 @@ const en = {
   aiHireWarn: 'An AI decides every 4 hours. It can be wrong and has no past results.',
   aiHireOff: 'On auto only while this server’s AI is on.', aiHold: 'Holding the coin',
 
-  navMarkets: 'MARKETS', navTrade: 'Trade', navAssistant: 'ASSISTANT', navAsk: 'Ask Moa', navAutomations: 'AUTOMATIONS', navBots: 'Bots',
+  navMarkets: 'MARKETS', navHome: 'Moa home', navTrade: 'Trade', navAssistant: 'ASSISTANT', navAsk: 'Ask Moa', navAutomations: 'AUTOMATIONS', navBots: 'Bots',
   preview: 'Preview',
   vaultNone: 'No vault connected · execution off',
   vaultOn: (addr: string, bal: string, left: string) => `Vault ${addr} · ${bal} USDT · $${left} left today`,
@@ -2032,7 +2033,7 @@ const ko: typeof en = {
   aiHireWarn: 'AI가 4시간마다 정해요. 틀릴 수 있고, 지난 결과가 없어요.',
   aiHireOff: '이 서버의 AI가 켜져 있을 때만 자동으로 맡길 수 있어요.', aiHold: '그냥 들고 있기',
 
-  navMarkets: '마켓', navTrade: '트레이드', navAssistant: '어시스턴트', navAsk: 'Moa에게 묻기', navAutomations: '자동화', navBots: '봇',
+  navMarkets: '마켓', navHome: 'Moa 홈', navTrade: '트레이드', navAssistant: '어시스턴트', navAsk: 'Moa에게 묻기', navAutomations: '자동화', navBots: '봇',
   preview: '미리보기',
   vaultNone: '금고 미연결 · 실행 꺼짐',
   vaultOn: (addr, bal, left) => `금고 ${addr} · ${bal} USDT · 오늘 남은 한도 $${left}`,
@@ -2890,14 +2891,3 @@ export const STRINGS = { en, ko };
 export type Strings = typeof en;
 export const LangContext = createContext<{ lang: Lang; t: Strings; setLang: (l: Lang) => void }>({ lang: 'en', t: en, setLang: () => {} });
 export const useT = () => useContext(LangContext);
-
-export function initialLang(): Lang {
-  try {
-    const saved = localStorage.getItem('moa.lang');
-    if (saved === 'en' || saved === 'ko') return saved;
-  } catch { /* storage unavailable */ }
-  return 'ko'; // Korean first; English stays one tap away in the top bar
-}
-export function saveLang(l: Lang) {
-  try { localStorage.setItem('moa.lang', l); } catch { /* storage unavailable */ }
-}

@@ -5,7 +5,7 @@
 // none, demo, not logged in, loading, the vault not read). Mocked responses here are test data only.
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BASE, close, go, launch, noOverflow } from './helpers.mjs';
+import { BASE, close, go, launch, noOverflow, APP, SEED } from './helpers.mjs';
 
 after(close);
 
@@ -67,13 +67,13 @@ async function openTab({ view = 'desktop', lang = 'en', hired = [], vault = 'in'
       return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, agent: body.agent }) });
     });
   }
-  await page.goto(BASE + '/');
+  await page.goto(BASE + SEED);
   await page.evaluate(({ OWNER, hired, lang, signedIn }) => {
     localStorage.clear(); localStorage.setItem('moa.lang', lang); localStorage.setItem('moa.level', 'some');
     if (signedIn) { localStorage.setItem('moa.session.v1', JSON.stringify({ address: OWNER, token: 'test', expiresAt: Date.now() + 86_400_000 })); localStorage.setItem(`moa.hired.v1.${OWNER}`, JSON.stringify(hired)); }
     else localStorage.setItem('moa.hired.v1', JSON.stringify(hired));
   }, { OWNER, hired, lang, signedIn });
-  await page.goto(BASE + '/');
+  await page.goto(BASE + APP);
   await page.locator('.tdock-tabs [role=tab]').first().waitFor({ timeout: 60_000 });
   // With agents the tab is the one that opens; with none it is one press away.
   if (!hired.length) await page.locator('.tdock-tabs [role=tab]').first().click();

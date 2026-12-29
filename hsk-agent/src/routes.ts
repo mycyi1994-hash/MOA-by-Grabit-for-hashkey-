@@ -20,6 +20,15 @@ export function viewAt(search: string, hash: string): View | null {
   return v ?? null;
 }
 
+/** Queries that open a part of the app by themselves: a shared agent's link, and the two cards the screen tests open alone. */
+const APP_QUERIES = ['agent', 'cexcard', 'cexstart'];
+/** Whether the address is the home page: the bare address, naming no screen of the app. An unknown hash is left to the app. */
+export function atHome(search: string, hash: string): boolean {
+  if (viewAt(search, hash) || hash.replace(/^#/, '')) return false;
+  const q = new URLSearchParams(search);
+  return !APP_QUERIES.some((k) => q.has(k));
+}
+
 /**
  * The address for a screen, from the current one: `?vault=<address>` for a vault (no address: the list), a hash for
  * the others. Leaving a page opened by address drops its query, so a reload lands where the user is.

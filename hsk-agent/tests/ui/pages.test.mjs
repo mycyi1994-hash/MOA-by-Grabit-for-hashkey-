@@ -4,7 +4,7 @@
 // and the coin marks' glyphs. Mocked responses here are test data only.
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BASE, close, launch, noOverflow } from './helpers.mjs';
+import { BASE, close, launch, noOverflow, APP } from './helpers.mjs';
 
 after(close);
 
@@ -27,7 +27,7 @@ async function at(viewport, lang = 'ko', storage = {}) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(BASE + '/');
+  await page.goto(BASE + APP);
   return { page, errors, done: () => ctx.close() };
 }
 const nav = (page, label) => page.locator('.nav-item:visible, .tab:visible').filter({ hasText: label }).first().click();

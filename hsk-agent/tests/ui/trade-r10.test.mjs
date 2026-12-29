@@ -8,7 +8,7 @@
 //  - prices do not roll up from zeros on first paint.
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BASE, close, launch } from './helpers.mjs';
+import { BASE, close, launch, SEED } from './helpers.mjs';
 
 after(close);
 
@@ -17,7 +17,7 @@ async function openAt(viewport, path = '/#trade', lang = 'ko') {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(BASE + '/');
+  await page.goto(BASE + SEED);
   await page.evaluate((l) => { localStorage.clear(); localStorage.setItem('moa.lang', l); localStorage.setItem('moa.level', 'some'); }, lang);
   await page.goto('about:blank');
   await page.goto(BASE + path);

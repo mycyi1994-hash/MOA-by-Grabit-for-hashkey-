@@ -6,7 +6,7 @@
 //    cards are rows, nothing scrolls sideways, and 시작 opens the studio.
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BASE, close, launch } from './helpers.mjs';
+import { BASE, close, launch, SEED } from './helpers.mjs';
 
 after(close);
 
@@ -18,7 +18,7 @@ async function openAt(viewport, path = '/#trade', storage = {}) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(BASE + '/');
+  await page.goto(BASE + SEED);
   await page.evaluate((s) => { localStorage.clear(); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, { 'moa.lang': 'ko', 'moa.level': 'some', ...storage });
   await page.goto('about:blank');
   await page.goto(BASE + path);
