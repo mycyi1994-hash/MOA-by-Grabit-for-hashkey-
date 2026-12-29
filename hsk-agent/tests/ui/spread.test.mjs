@@ -10,7 +10,7 @@
 import { after, before, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { BASE, close, noOverflow, open } from './helpers.mjs';
+import { BASE, close, noOverflow, open, APP } from './helpers.mjs';
 
 after(close);
 
@@ -96,7 +96,7 @@ async function arb(size, lang, { market = 'BTCUSDT-PERPETUAL', points = QUIET(),
   // session out whenever it lands. Leave that page first, then give the session back under the stand-ins.
   if (Object.keys(storage).length) {
     await page.goto('about:blank');
-    await page.goto(BASE + '/');
+    await page.goto(BASE + APP);
     await page.evaluate((s) => { for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, storage);
   }
   await page.reload();

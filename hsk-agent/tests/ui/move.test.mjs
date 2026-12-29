@@ -4,7 +4,7 @@
 // mainnet, is contracts/scripts/upgrade-fork-test.mjs).
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BASE, close, go, launch, noOverflow, open, SIZES } from './helpers.mjs';
+import { BASE, close, go, launch, noOverflow, open, SIZES, APP } from './helpers.mjs';
 
 after(close);
 
@@ -36,7 +36,7 @@ async function at(size, state, storage = {}) {
   page.on('pageerror', (e) => errors.push(e.message));
   await page.route('**/api/vault', (r) => r.fulfill({ json: state() }));
   await page.route('**/api/auto', (r) => (r.request().method() === 'GET' ? r.fulfill({ json: { agents: [] } }) : r.continue()));
-  await page.goto(BASE + '/');
+  await page.goto(BASE + APP);
   await page.evaluate((s) => { localStorage.clear(); localStorage.setItem('moa.lang', 'en'); localStorage.setItem('moa.level', 'some'); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, { ...session, ...storage });
   await page.reload();
   const o = { page, errors, done: () => ctx.close() };

@@ -11,7 +11,7 @@
 // Mocked responses here are test data only.
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BASE, close, firstRow, launch, noOverflow, openAt, settled } from './helpers.mjs';
+import { BASE, close, firstRow, launch, noOverflow, openAt, settled, APP, SEED } from './helpers.mjs';
 
 after(close);
 
@@ -24,9 +24,9 @@ async function plain(viewport, lang = 'ko', storage = {}, setup) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   if (setup) await setup(page);
-  await page.goto(BASE + '/');
+  await page.goto(BASE + SEED);
   await page.evaluate((s) => { localStorage.clear(); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, { 'moa.lang': lang, 'moa.level': 'some', ...storage });
-  await page.goto(BASE + '/');
+  await page.goto(BASE + APP);
   return { page, errors, done: () => ctx.close() };
 }
 

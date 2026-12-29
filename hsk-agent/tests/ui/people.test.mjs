@@ -9,7 +9,7 @@
 //    number the page made up.
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BASE, close, go, launch, open, settled, SIZES } from './helpers.mjs';
+import { BASE, close, go, launch, open, settled, SIZES, APP } from './helpers.mjs';
 
 after(close);
 
@@ -219,7 +219,7 @@ describe('made by people: the order and the counts against the wire', () => {
     await page.route('**/api/shared/like', async (r) => { const body = JSON.parse(r.request().postData() ?? '{}'); asked.push({ ...body, auth: r.request().headers().authorization }); return like ? like(r, body, sent) : r.fulfill({ status: 500, json: {} }); });
     // The session here is made up: the vault check must not log it out.
     if (session) await page.route('**/api/vault', (r) => r.fulfill({ json: { configured: false, signedIn: true } }));
-    await page.goto(BASE + '/');
+    await page.goto(BASE + APP);
     await go(page, 'agents');
     await board(page);
     return { page, errors, sent, asked, done: () => ctx.close() };

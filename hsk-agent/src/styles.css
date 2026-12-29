@@ -375,6 +375,7 @@ select { padding-right: 8px; }
 .nav-item.static .nav-text { white-space: normal; font-size: 12.5px; line-height: 17px; color: var(--ink-2); }
 .sidebar [data-tip]::after { display: none; }
 .app.nav-mini .nav-text, .app.nav-mini .nav-more, .app.nav-mini .nav-sub, .app.nav-mini .nav-badge { display: none; }
+a.brand:hover { text-decoration: none; }
 .app.nav-mini .brand { padding-left: 11px; }
 .app.nav-mini .sidebar [data-tip]::after { left: calc(100% + 8px); top: 50%; }
 .app.nav-mini .sidebar [data-tip]:hover::after, .app.nav-mini .sidebar [data-tip]:focus-visible::after { display: block; transform: translateY(-50%); }

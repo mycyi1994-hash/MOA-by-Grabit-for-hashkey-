@@ -14,6 +14,7 @@ owner sets them. The one funded vault today is a version-3 vault, with limits it
 
 **Live app:** https://grabitmoa.onrender.com · any vault, read-only, no login: `https://grabitmoa.onrender.com/?vault=<address>`
 (`?vault` alone lists every vault the factories made) · how Moa earns and its risks: `?trust`
+The bare address is the home page; the app itself opens at `https://grabitmoa.onrender.com/#trade`.
 
 Log in with a wallet on HSK Chain. Without one, the whole app works as a demo that sends nothing.
 

@@ -6,7 +6,7 @@
 import { after, describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { BASE, close, firstRow, launch, noOverflow, openAt } from './helpers.mjs';
+import { BASE, close, firstRow, launch, noOverflow, openAt, APP, SEED } from './helpers.mjs';
 
 after(close);
 const shots = process.env.MOA_UI_SHOTS;
@@ -20,12 +20,12 @@ async function plain(viewport, lang, hired = null) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(BASE + '/');
+  await page.goto(BASE + SEED);
   await page.evaluate(({ lang, hired }) => {
     localStorage.clear(); localStorage.setItem('moa.lang', lang); localStorage.setItem('moa.level', 'some');
     if (hired) localStorage.setItem('moa.hired.v1', JSON.stringify(hired));
   }, { lang, hired });
-  await page.goto(BASE + '/');
+  await page.goto(BASE + APP);
   return { page, errors, done: () => ctx.close() };
 }
 const NOW = Date.now(), HOUR = 3_600_000;

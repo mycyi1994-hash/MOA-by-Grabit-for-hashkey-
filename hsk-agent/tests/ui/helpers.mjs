@@ -6,6 +6,10 @@ const require = createRequire(import.meta.url);
 const { chromium } = require('playwright');
 
 export const BASE = process.env.MOA_UI_BASE ?? 'http://127.0.0.1:4202';
+/** Where the app's first screen is: the bare address is the home page (src/routes.ts). */
+export const APP = '/#trade';
+/** A page of the same site that is not the app, to put settings in its storage before the app starts. Going from one hash to another would not start it again. */
+export const SEED = '/favicon.svg';
 export const SIZES = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
 /** A vault on HSK Chain mainnet made by Moa's factory (see contracts/MAINNET.md). */
 export const MAINNET_VAULT = '0x6A355aE335f06971C337c900783C2e016410b33C';
@@ -23,9 +27,9 @@ export async function open(size, query = '', storage = {}, context = {}) {
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(BASE + '/');
+  await page.goto(BASE + SEED);
   await page.evaluate((s) => { localStorage.clear(); localStorage.setItem('moa.lang', 'en'); localStorage.setItem('moa.level', 'some'); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, storage);
-  await page.goto(BASE + '/' + query);
+  await page.goto(BASE + (query ? '/' + query : APP));
   return { page, errors, done: () => ctx.close() };
 }
 
@@ -33,6 +37,8 @@ const NAV = { trade: 'Trade', agents: 'Agent market', build: 'Make an agent', mi
 /** Go to a screen the way a person would: the sidebar on a desktop, the tab bar on a phone (no build tab there). */
 export async function go(page, screen) {
   const label = NAV[screen];
+  // The app's code comes after the page has loaded (src/Root.tsx): wait until its menu is there.
+  await page.locator('.nav-item:visible, .tab:visible').first().waitFor({ timeout: 30_000 });
   const link = page.locator('.nav-item:visible, .tab:visible').filter({ hasText: label }).first();
   if (await link.count()) {
     await link.click();
@@ -84,8 +90,8 @@ export async function openAt(viewport, lang = 'en', storage = {}) {
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await aiOn(page); await noGaps(page);
-  await page.goto(BASE + '/');
+  await page.goto(BASE + SEED);
   await page.evaluate((s) => { localStorage.clear(); for (const [k, v] of Object.entries(s)) localStorage.setItem(k, v); }, { 'moa.lang': lang, 'moa.level': 'some', ...storage });
-  await page.goto(BASE + '/');
+  await page.goto(BASE + APP);
   return { page, errors, done: () => ctx.close() };
 }

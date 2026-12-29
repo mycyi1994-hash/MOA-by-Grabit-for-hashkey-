@@ -10,7 +10,7 @@ Moa로 할 수 있는 일은 세 가지입니다.
 에이전트는 HSKSwap에서 **사용자 본인의 금고**로 거래합니다. 금고는 HSK Chain 위의 컨트랙트이고, 출금은 주인만 할 수
 있습니다. 1회 한도, 하루 한도, 손절은 컨트랙트가 지킵니다. 새 금고는 1회 $50, 하루 $100, 손절 15%로 시작합니다.
 
-**라이브 앱:** https://grabitmoa.onrender.com
+**라이브 앱:** https://grabitmoa.onrender.com (이 주소는 홈페이지이고, 앱은 [`/#trade`](https://grabitmoa.onrender.com/#trade)에서 바로 열립니다)
 - 지갑 없이 열면 전체가 데모로 동작하고 아무것도 보내지 않습니다.
 - 금고 공개 화면(로그인 없음): `https://grabitmoa.onrender.com/?vault=<주소>`
 - Moa AI 판단 기록: `https://grabitmoa.onrender.com/api/ai/decisions?asset=BTC`

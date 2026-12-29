@@ -53,7 +53,7 @@ import Trust from './Trust.tsx';
 import { flyTo, go as move } from './motion.tsx';
 import CexConnect from './CexConnect.tsx';
 
-import { SHOWCASE_VAULT, agentAt, urlFor, viewAt, type Side, type View } from './routes.ts';
+import { SHOWCASE_VAULT, agentAt, atHome, urlFor, viewAt, type Side, type View } from './routes.ts';
 import { onBackForward, useBackCloses } from './backStack.ts';
 import './shell.css';
 
@@ -131,7 +131,7 @@ function Sidebar({ view, go, hired, vault, onOpenHired, onVault }: { view: View;
   );
   return (
     <aside className="sidebar">
-      <div className="brand"><span className="orb sm" aria-hidden /><span className="nav-text">moa</span></div>
+      <a className="brand" href="./" aria-label={t.navHome}><span className="orb sm" aria-hidden /><span className="nav-text">moa</span></a>
       {item(t.navTrade, 'trade', 'chart', 'chevron')}
       {item(t.navAgents, 'agents', 'market')}
       {item(t.navBuild, 'build', 'plus')}
@@ -211,7 +211,7 @@ function Topbar({ title, lead, vault, onMenu, onReload, onRetryVault }: { title:
     <header className="topbar">
       <div className="topbar-title">
         <button className="menu-btn desktop-only" onClick={onMenu} aria-label="Menu"><Icon name="menuFold" size={18} /></button>
-        <span className="brand mobile-only"><span className="orb sm" aria-hidden /> moa</span>
+        <a className="brand mobile-only" href="./" aria-label="Moa"><span className="orb sm" aria-hidden /> moa</a>
         {lead ?? <span className="desktop-only">{title}</span>}
       </div>
       <div className="topbar-right">
@@ -262,7 +262,7 @@ function Shell() {
   const [marketAsk, setMarketAsk] = useState<MoreRequest | null>(null);
   // A share link (/?agent=<id>) opens that shared agent's card over whatever screen is first.
   const [linked, setLinked] = useState<string | null>(() => linkedId(window.location.search));
-  const closeLink = () => { setLinked(null); try { window.history.replaceState(null, '', window.location.pathname + window.location.hash); } catch { /* the address stays */ } };
+  const closeLink = () => { setLinked(null); try { window.history.replaceState(null, '', window.location.pathname + (window.location.hash || '#trade')); } catch { /* the address stays */ } };
   // The liquidity studio's plan: the HSKSwap screen edits it, Moa fills it from the conversation. Null when closed.
   const [lp, setLp] = useState<LpPlan | null>(null);
   const [moaOpen, setMoaOpen] = useState(false);
@@ -340,6 +340,7 @@ function Shell() {
   // (#trade?agent=…) opens that agent again.
   useEffect(() => onBackForward(() => {
     if ((window.history.state as Record<string, unknown> | null)?.moaSheet) return;
+    if (atHome(window.location.search, window.location.hash)) return;   // back to the home page: src/Root.tsx
     const v = urlView() ?? 'trade';
     const deep = v === 'trade' ? agentAt(window.location.hash) : null;
     if (deep) openDeepRef.current(deep);
