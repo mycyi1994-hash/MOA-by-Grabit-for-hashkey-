@@ -86,6 +86,20 @@ describe('the home page', () => {
     await done();
   });
 
+  test('with some results missing, the glass shows no amount at all', async () => {
+    const { page, errors, done } = await home('desktop', {}, (p) => p.route('**/api/agents?*', async (r) => {
+      const res = await r.fetch(), { sets } = await res.json();
+      await r.fulfill({ response: res, json: { sets: sets.map((x) => ({ ...x, agents: x.agents?.filter((a) => a.rule !== 'ema') })) } });
+    }));
+    await page.waitForResponse(/\/api\/agents\?/);
+    await page.waitForTimeout(4000);
+    assert.equal(await page.locator('.gl-row').count(), 7);
+    assert.deepEqual(await amounts(page), []);
+    assert.match(await page.locator('.hi-say').innerText(), /being worked out/);
+    assert.deepEqual(errors, []);
+    await done();
+  });
+
   test('the attempts: the contract refuses five and lets a normal buy through', async () => {
     const { page, errors, done } = await home('desktop');
     await page.evaluate(() => document.querySelector('#security').scrollIntoView());

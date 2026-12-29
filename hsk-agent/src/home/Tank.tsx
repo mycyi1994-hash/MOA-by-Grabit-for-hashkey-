@@ -1,6 +1,6 @@
 // The first screen's picture: seven agents side by side in a glass, each as deep as what it made of $1,000 over the last
-// year, for one coin and then the next. The figures are the server's scored list, losses included; until it answers the
-// seven stand in equal depths with no figure.
+// year, for one coin and then the next. The figures are the server's scored list, losses included; until all
+// seven are there they stand in equal depths with no figure.
 import { useEffect, useState } from 'react';
 import { Glass } from './Glass.tsx';
 import { AgentLogo, useInView } from './kit.tsx';
@@ -24,10 +24,12 @@ export default function Tank() {
     return () => clearInterval(t);
   }, [auto, held, seen]);
   const coin = COINS[at];
-  const rows = ROSTER.map((r) => ({ ...r, got: outcomeOf(all, r.rule, coin.sym) }));
+  // One amount among seven names compares nothing, so a coin's amounts are shown when all seven are there.
+  const found = ROSTER.map((r) => ({ ...r, got: outcomeOf(all, r.rule, coin.sym) })), full = found.every((r) => r.got);
+  const rows = full ? found : found.map((r) => ({ ...r, got: undefined }));
   const hold = rows.find((r) => r.got && r.got.agent.kind === 'position')?.got?.held;
   return (
-    <section className="hi" aria-label="Agents" data-state={all ? 'live' : all === null ? 'none' : 'busy'} ref={box} onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
+    <section className="hi" aria-label="Agents" data-state={full ? 'live' : all === null ? 'none' : 'busy'} ref={box} onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} onFocus={() => setHeld(true)} onBlur={() => setHeld(false)}>
       <div className="hi-glass">
         <Glass alive={ALIVE} label={`What seven agents made of ${whole(STAKE)} on ${coin.name}`}
           fit={narrow ? { x: 88, mark: 46, floor: 30, f: 22, air: 24 } : { x: 170, mark: 58, floor: 34, f: 32, air: 30 }}
@@ -40,7 +42,7 @@ export default function Tank() {
           return <button key={c.sym} type="button" aria-pressed={i === at} className={i === at ? 'on' : ''} onClick={() => { setAuto(false); setAt(i); }}>{c.name}<span className={chg !== null && chg < 0 ? 'down' : 'up'}>{chg === null ? '' : pct(chg, 0)}</span></button>;
         })}
       </div>
-      <p className="hi-say">{all === null ? 'Results could not be loaded right now.' : <>What {whole(STAKE)} became in a year with each agent{hold === undefined ? '' : <>. Just holding {coin.name}: <b>{whole(hold)}</b></>}</>}</p>
+      <p className="hi-say">{all === null ? 'Results could not be loaded right now.' : !full ? 'Results are being worked out.' : <>What {whole(STAKE)} became in a year with each agent{hold === undefined ? '' : <>. Just holding {coin.name}: <b>{whole(hold)}</b></>}</>}</p>
     </section>
   );
 }
