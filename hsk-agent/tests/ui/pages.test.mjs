@@ -191,7 +191,7 @@ describe('the public vault page', () => {
     assert.doesNotMatch(text, /0x[0-9a-f]{64}/i, 'no raw 64-hex hash');
     assert.doesNotMatch(text, /rebalance|basket:|, auto/, 'no English note');
     const trade = page.locator('.vv-ev.trade').first();
-    assert.match(await trade.locator('.vv-ev-main small').innerText(), /^BTC 든든 바구니 · 비중 \d+%로 맞춤 · 자동 · 0x[0-9a-f]{4}…[0-9a-f]{4}$/i);
+    assert.match(await trade.locator('.vv-ev-main small').innerText(), /^(?:BTC|ETH|HSK) [^·]+ · 비중 \d+%로 맞춤 · 자동 · 0x[0-9a-f]{4}…[0-9a-f]{4}$/i);
     assert.match(await trade.locator('.vv-hash').getAttribute('href'), /\/tx\/0x[0-9a-f]{64}$/i);
     // the words take the row's width: wider than the date column, not squeezed into ~140px
     const w = await trade.locator('.vv-ev-main').evaluate((el) => el.getBoundingClientRect().width);

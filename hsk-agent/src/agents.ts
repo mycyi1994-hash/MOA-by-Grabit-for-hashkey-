@@ -255,8 +255,8 @@ const COLLECT_IDS = new Set<string>(COLLECT_RULES.map((r) => r.id));
 /** Coins with an HSKSwap pool: the only ones the vault can trade. */
 export const RUNNABLE: Asset[] = ['HSK', 'ETH', 'BTC'];
 export const isRunnable = (base: string): base is Asset => (RUNNABLE as string[]).includes(base);
-/** Markets in the agent market. BTC and ETH follow their perpetuals; the rest are HashKey spot pairs. */
-export const SIGNAL_MARKETS = ['BTCUSDT-PERPETUAL', 'ETHUSDT-PERPETUAL', 'HSKUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT', 'DOGEUSDT']
+/** Markets in the agent market, by their names in Moa (src/cex.ts says which spot pair each is read from). */
+export const SIGNAL_MARKETS = ['BTCUSDT-PERPETUAL', 'ETHUSDT-PERPETUAL', 'HSKUSDT', 'SOLUSDT', 'XRPUSDT', 'DOGEUSDT']
   .map((s) => cex.MARKETS.find((m) => m.symbol === s))
   .filter((m): m is cex.Market => !!m);
 
@@ -395,10 +395,12 @@ function cached(key: string, load: () => Promise<Bar[]>, ttl = TTL): Promise<Bar
 /** Where each HashKey market's own candles begin, when older Gate days were joined in front of them. */
 const seams = new Map<string, number>();
 /**
- * Daily candles for a HashKey market, with the days before its listing taken from Gate spot. If Gate cannot be
+ * Daily candles for a market. HSK's are Gate's alone; a HashKey market has its own, with the days before its
+ * listing taken from Gate spot. If Gate cannot be
  * reached the HashKey candles are used alone (shorter history, never invented days).
  */
 export const dailyHistory = (m: cex.Market) => cached(`hk:${m.symbol}`, async () => {
+  if (m.from === 'gate') return collectHistory(m.base as Asset);
   const own = await cex.klines(m, '1d', 1000);
   if (!own.length) return own;
   const from = own[own.length - 1].time - DEPTH * DAY;
@@ -417,7 +419,7 @@ const hashkeyDaily = (m: cex.Market) => dailyHistory(m).then((bars) => closedOnl
 /** The longest look-back a condition can ask for (TERM_N's maximum), plus room for the indicators to settle. */
 const LOOKBACK_BARS = 460;
 /**
- * Closed candles of a made agent's interval, oldest first, from HashKey Global: daily is `dailyHistory`; 4-hour and
+ * Closed candles of a made agent's interval, oldest first, from the market's exchange: daily is `dailyHistory`; 4-hour and
  * hourly are paged back (1,000 per request) far enough for the scoring window and the longest look-back. The candle
  * still forming is left out, so a decision is only ever made on a closed candle and cannot flip within the hour.
  * Refreshed every two minutes, so an hourly agent sees a new candle soon after it closes.
@@ -976,8 +978,8 @@ function collectMult(rule: CollectRule, price: number, ma20: number, ma50: numbe
   }
 }
 
-/** The fill model a collect agent's buys pay: its coin's pool, as read for the coin's HashKey market. */
-const collectMarket = (a: Asset) => cex.MARKETS.find((m) => m.base === a && m.kind === 'perp') ?? cex.MARKETS.find((m) => m.base === a);
+/** The fill model a collect agent's buys pay: its coin's pool, as read for the coin's market. */
+const collectMarket = (a: Asset) => cex.MARKETS.find((m) => m.base === a);
 /**
  * A buy every day over the window; decisions use yesterday's indicators so the test never peeks. Every buy pays the
  * one side-cost function at the base buy (fills.ts `sideCost` at DCA_BUY_USD: the pool fee, its moving gap and price

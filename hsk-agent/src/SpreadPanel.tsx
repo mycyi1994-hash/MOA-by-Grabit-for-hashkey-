@@ -36,7 +36,7 @@ export type ArbKind = (typeof ARB_KINDS)[number];
 /** The position the carry card's money line is for. */
 export const CARRY_USD = 1000;
 /** The coins with a perpetual on HashKey Global: the funding strips under the cards. */
-const PERP_COINS = cex.MARKETS.filter((m) => m.kind === 'perp');
+const PERP_COINS = cex.PERPS;
 
 /** A share as a signed percentage; one that rounds to nothing is a plain 0%. */
 const pc = (v: number, d = 2) => (Number(Math.abs(v * 100).toFixed(d)) === 0 ? '0%' : `${v > 0 ? '+' : '−'}${Math.abs(v * 100).toFixed(d)}%`);
@@ -130,20 +130,23 @@ export default function SpreadPanel({ asset, onHire, focus }: {
   }, [asset]);
 
   // Funding: the last settlements of every perpetual (the strips), and this coin's rate now. Kept for five minutes in cex.ts.
-  const perp = cex.perpOf(asset);
-  const [fund, setFund] = useState<Record<string, cex.Funding[] | 'error'>>({});
+  const coinPerp = cex.perpOf(asset);
+  const [fund, setFund] = useState<Record<string, cex.Funding[] | 'error' | 'gone'>>({});
   const [fnow, setFnow] = useState<cex.FundingNow | null | 'error'>(null);
   useEffect(() => {
     let alive = true;
     setFnow(null);
     const load = () => {
-      for (const m of PERP_COINS) cex.fundingHistory(m).then((xs) => alive && setFund((cur) => ({ ...cur, [m.base]: xs })), () => alive && setFund((cur) => ({ ...cur, [m.base]: 'error' })));
-      if (perp) cex.fundingNow(perp).then((x) => alive && setFnow(x), () => alive && setFnow('error'));
+      for (const m of PERP_COINS) cex.fundingHistory(m).then((xs) => alive && setFund((cur) => ({ ...cur, [m.base]: xs })), (e: unknown) => alive && setFund((cur) => ({ ...cur, [m.base]: e instanceof cex.Gone ? 'gone' : 'error' })));
+      if (coinPerp) cex.fundingNow(coinPerp).then((x) => alive && setFnow(x), () => alive && setFnow('error'));
     };
     load();
     const id = setInterval(load, 10 * 60_000);
     return () => { alive = false; clearInterval(id); };
   }, [asset]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A perpetual the exchange took off is no perpetual: the card says so, and its strip is not drawn.
+  const perp = fund[asset] === 'gone' ? undefined : coinPerp;
+  const strips = PERP_COINS.flatMap((m) => { const xs = fund[m.base]; return xs === 'gone' ? [] : [{ coin: m.base, xs }]; });
 
   // What the logged-in wallet's vault allows per trade, read once: it caps the amounts on the first card.
   const ses = useSession();
@@ -340,10 +343,10 @@ export default function SpreadPanel({ asset, onHire, focus }: {
             : shown.length < 2 ? <p className="sx-none">{shown.length ? t.sxFew(shown.length) : t.sxNoRecords}</p>
             : <GapChart pts={shown} all={all} from={from} to={to} />}
         </section>
-        <section className="sx-funds" aria-label={t.sxFunding}>
+        {strips.length > 0 && <section className="sx-funds" aria-label={t.sxFunding}>
           <header><b>{t.sxFunding}</b></header>
-          <div className="sx-funds-row">{PERP_COINS.map((m) => <FundStrip key={m.base} coin={m.base} xs={fund[m.base]} />)}</div>
-        </section>
+          <div className="sx-funds-row">{strips.map((s) => <FundStrip key={s.coin} coin={s.coin} xs={s.xs} />)}</div>
+        </section>}
       </div>
     </div>
   );

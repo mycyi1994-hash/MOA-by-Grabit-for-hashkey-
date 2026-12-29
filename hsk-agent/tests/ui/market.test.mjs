@@ -34,7 +34,9 @@ const pressed = (page, sel) => page.locator(`${sel}[aria-pressed="true"]`).inner
 const from = (pts, days) => { const to = pts[pts.length - 1][0], cut = to - days * 86_400; let i = 0; while (i < pts.length - 1 && pts[i][0] < cut) i++; return pts[0][0] > cut + 86_400 ? null : i; };
 /** A DCA agent's period is a fresh DCA from the period's first day (agents.ts periodResult): its own buys, valued at the last close. */
 const dcaTotal = (a, i) => { const last = a.bn[a.bn.length - 1][1], start = a.bn[i][0]; let q = 0, put = 0; for (const m of a.marks) if (m.side === 'buy' && m.time >= start) { const usd = m.mult ?? 1; q += (usd * (1 - a.cost)) / m.price; put += usd; } return put > 0 ? (q * a.price * (a.bn[a.bn.length - 1][1] / last)) / put - 1 : 0; };
-const totalOf = (a, days = 365) => { const i = from(a.eq, days); return i === null ? -Infinity : a.kind === 'collect' ? dcaTotal(a, i) : a.eq[a.eq.length - 1][1] / a.eq[i][1] - 1; };
+/** A short-term agent's period ends at the last UTC midnight its candles reach, not at the last hour (agents.ts dayEnd). */
+const daysOnly = (eq) => { const n = eq.length - 1, iv = eq[n][0] - eq[n - 1][0]; if (iv >= 86_400) return eq; const end = Math.floor((eq[n][0] + iv) / 86_400) * 86_400; return eq.filter((p) => p[0] + iv <= end); };
+const totalOf = (a, days = 365) => { const eq = daysOnly(a.eq), i = from(eq, days); return i === null ? -Infinity : a.kind === 'collect' ? dcaTotal(a, i) : eq[eq.length - 1][1] / eq[i][1] - 1; };
 /** The column an agent is in: its measured median holding time (≤ 10 days short, ≤ 60 mid, longer long), as agents.ts horizonOf. */
 const columnOfWire = (a) => (a.holdDays === undefined ? undefined : a.holdDays <= 10 ? 'short' : a.holdDays <= 60 ? 'swing' : 'long');
 const dropOf = (a, days = 365) => { const cut = a.eq[a.eq.length - 1][0] - days * 86_400; let peak = 0, worst = 0; for (const [t, v] of a.eq) { if (t < cut) continue; peak = Math.max(peak, v); if (peak > 0) worst = Math.max(worst, 1 - v / peak); } return worst; };

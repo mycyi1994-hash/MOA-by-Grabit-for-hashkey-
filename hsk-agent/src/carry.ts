@@ -3,7 +3,7 @@
 // Nothing here sends an order: Moa reads the exchange's public funding numbers (src/cex.ts) and says what they add up
 // to. Left out, and said so on screen: the exchange's trading fees, the pool's gap when the coin is bought on
 // HSKSwap, the margin the short needs and the risk of that short being liquidated.
-import { FUNDING_EVERY_MS, MARKETS, fundingHistory, fundingNow, type Funding } from './cex.ts';
+import { FUNDING_EVERY_MS, Gone, PERPS, fundingHistory, fundingNow, type Funding } from './cex.ts';
 import type { PoolState } from './depth.ts';
 import { fills, poolOnly, roundTripCost } from './fills.ts';
 
@@ -73,10 +73,11 @@ export function breakEvenDays(c: Pick<Carry, 'day'>, depth: PoolState, usd: numb
  */
 export async function fundingForModel() {
   const pct = (v: number, d = 4) => +(v * 100).toFixed(d), iso = (ms: number) => new Date(ms).toISOString();
-  const perpetuals = await Promise.all(MARKETS.filter((m) => m.kind === 'perp').map(async (m) => {
-    const [h, n] = await Promise.all([fundingHistory(m).catch(() => null), fundingNow(m).catch(() => null)]);
+  const perpetuals = await Promise.all(PERPS.map(async (m) => {
+    let gone = false;
+    const [h, n] = await Promise.all([fundingHistory(m).catch((e: unknown) => { gone = e instanceof Gone; return null; }), fundingNow(m).catch(() => null)]);
     const c = h ? carryOf(h) : null;
-    if (!c) return { asset: m.base, symbol: m.symbol, unavailable: 'funding not readable now' };
+    if (!c) return { asset: m.base, symbol: m.symbol, unavailable: gone ? 'HashKey Global no longer lists this perpetual: there is no funding to collect' : 'funding not readable now' };
     const money = carryMoney(c, 1000);
     return {
       asset: m.base, symbol: m.symbol, ratePctNow: n ? pct(n.rate) : null, nextSettlement: n ? iso(n.next) : null, settlesEveryHours: +(c.every / 3_600_000).toFixed(2),

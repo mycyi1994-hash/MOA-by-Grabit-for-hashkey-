@@ -70,7 +70,7 @@ test('funding is read from the exchange once and kept; a refused symbol and a fa
     assert.match(calls[0], /symbol=BTCUSDT-PERPETUAL&limit=100$/);
     assert.deepEqual(await cex.fundingNow(btc), { rate: 0.0001, next: 3 * H8 });
     assert.equal(cex.perpOf('HSK'), undefined, 'HSK has no perpetual on HashKey Global');
-    await assert.rejects(cex.fundingHistory(cex.MARKETS.find((m) => m.symbol === 'HSKUSDT')!), /not a perpetual/);
+    await assert.rejects(cex.fundingHistory(cex.marketBySymbol('HSKUSDT')), /not a perpetual/);
 
     cex.clearFunding();
     globalThis.fetch = (async () => answer({ code: '-1121', msg: 'Illegal parameter symbol' }, 400)) as typeof fetch;
@@ -108,6 +108,10 @@ test('what the chat is told about funding: the rate now, the average of the sett
     globalThis.fetch = (async () => answer({ msg: 'down' }, 500)) as typeof fetch;
     const none = await fundingForModel();
     assert.ok(none.perpetuals.every((p) => 'unavailable' in p), 'nothing read: said so for each coin');
+    cex.clearFunding();
+    globalThis.fetch = (async () => new Response('<h2>404 Not found</h2>', { status: 404, headers: { 'content-type': 'text/html' } })) as typeof fetch;
+    await assert.rejects(cex.fundingHistory(cex.perpOf('BTC')!), cex.Gone);
+    assert.match(JSON.stringify((await fundingForModel()).perpetuals), /no longer lists/, 'a perpetual the exchange took off is not a failed read');
   } finally { globalThis.fetch = real; cex.clearFunding(); }
 });
 

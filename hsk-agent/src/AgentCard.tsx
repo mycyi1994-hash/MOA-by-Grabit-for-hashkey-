@@ -2,6 +2,7 @@
 // names, marks and number formats every other view of an agent shares.
 import type { ReactNode } from 'react';
 import { ACTIVE_DAYS, holdNumbers, lastTradeDays, type Agent, type RuleId } from './agents.ts';
+import { MARKETS } from './cex.ts';
 import { useT, type Strings } from './i18n.ts';
 import { CoinMark } from './CoinMark.tsx';
 import { madeById } from './madeStore.ts';
@@ -43,7 +44,7 @@ export function freshLine(t: Strings, a: Agent): { text: string; on: boolean } {
   return { text: t.frAgo(d, last.side === 'buy'), on: d <= ACTIVE_DAYS };
 }
 export const nowLine = (t: Strings, a: Agent) => (a.kind === 'position' ? (a.live ? t.acNowHolding : t.acNowWaiting) : a.mult > 0 ? t.acNowBuy(multText(a.mult)) : t.acNowRest);
-export const sourceLine = (t: Strings, a: Agent) => (a.kind === 'collect' ? t.acSrcCollect : a.runnable ? t.acSrcPos : t.acSrcSignal(a.market?.kind === 'perp'));
+export const sourceLine = (t: Strings, a: Agent) => (a.kind === 'collect' ? t.acSrcCollect : a.runnable ? (MARKETS.find((m) => m.base === a.base)?.from === 'gate' ? t.acSrcPosGate : t.acSrcPos) : t.acSrcSignal);
 export const explainAgent = (t: Strings, a: Agent) => t.acExplain(agentName(t, a), pct(a.total), pct(a.hold), drop(a.maxDd), nowLine(t, a));
 
 /** Under a headline "vs holding" number (the whole window): the ranking year, the last months, and the plain note. */

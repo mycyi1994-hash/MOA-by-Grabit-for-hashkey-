@@ -69,7 +69,7 @@ The track's own words are in the left column (from the hackathon page).
 | The track asks for | In Moa | Where |
 | --- | --- | --- |
 | "automated trading on a decentralized exchange such as HSKSwap" | Agents trade on HSKSwap from the user's own vault | `hsk-agent/contracts/src/MoaVault.sol`, `hsk-agent/server/executor.ts`; on mainnet: a $1 trade from the chat and the default basket's own $3.33 trade on auto (table below) |
-| "monitor markets" | The server reads HashKey Global candles and the three HSKSwap pools, and records the gap between them every 5 minutes | `hsk-agent/src/cex.ts`, `src/dex.ts`, the Arbitrage tab |
+| "monitor markets" | The server reads exchange candles (HashKey Global; Gate for HSK) and the three HSKSwap pools, and records the gap between them every 5 minutes | `hsk-agent/src/cex.ts`, `src/dex.ts`, the Arbitrage tab |
 | "analyze on-chain data" | The on-chain tab reads the pools' swaps (who bought, who sold, how much); Moa AI's snapshot carries the pool gap and HSK's flow when they could be read | `hsk-agent/server/onchainStore.ts`, Trade → On-chain |
 | "identify signals" | Rule agents with published parameters, and Moa AI: a model that sets a share every 4 hours | `hsk-agent/src/agents.ts`, `src/aiPilot.ts`; `/api/ai/decisions?asset=BTC` |
 | "execute orders autonomously" | An agent hired to "run on its own" trades from the server inside its budget and the vault's limits | `hsk-agent/server/autoRunner.ts`; first trade on mainnet 29 Nov ([tx](https://hsk.blockscout.com/tx/0xcc31638692e0acfdebdf72b2c595f08fd9b000974745fb62b0ece53da7d161cc)) |
@@ -90,7 +90,8 @@ Each row was checked against HSK Chain mainnet on 28 Nov 2026 (block 30,775,459)
 | HSKSwap pools, 0.30% | prices, depth, swaps, the 10-minute average the vault's price floor reads | WHSK/USDT `0x4ff515761864e7838B0AdB8b5b2B8B7A068905dC` · WETH/USDT `0xb92b79ed6b370D5cFee2E14B1D0983C258304C16` · WBTC/USDT `0xd9EA2cE468957Ba49cCC38C4758Ed6ecD561449A` | `fee()` = 3000 on each |
 | HSKSwap position manager | liquidity supply (the DEX tab) | `0xDF0A9b833Db0E4CeEa103A4408f3B68e7FC0cad5` | `factory()` is the factory above |
 | Tokens | what vaults hold | USDT `0xf1b50ed67a9e2cc94ad3c477779e2d4cbfff9029` · WHSK `0xB210D2120d57b758EE163cFfb43e73728c471Cf1` · WETH `0xefd4bC9afD210517803f293ABABd701CaeeCdfd0` · WBTC `0x6119ca49a79f5825c8b345f8d7ac36b272565b14` | `symbol()` and `decimals()` (6, 18, 18, 8) |
-| HashKey Global market data | candles for every agent and the "exchange" side of the spread | `https://api-glb.hashkey.com` | HTTP 200 |
+| HashKey Global market data | spot candles for the agents (BTC, ETH and the signal-only coins) and the "exchange" side of the BTC and ETH spread | `https://api-glb.hashkey.com` | HTTP 200 |
+| Gate market data | HSK's candles and price: HashKey Global took HSK/USDT off about 21 Dec 2026, and Gate's price stays closest to the pool | `https://api.gateio.ws` | HTTP 200 |
 | HSK Chain explorer (Blockscout) | published contract source, the public vault view's history, every link in the app | `https://hsk.blockscout.com` | both factories read as verified through its API |
 | Multicall3 | reading many vaults in one request | `0xcA11bde05977b3631167028862bE2a173976CA11` | 3,808 bytes of code on mainnet |
 
@@ -174,7 +175,7 @@ moves to a new one from the app (three steps, two wallet confirmations). [`docs/
 
 ## What a user sees
 
-- **Trade.** A coin's chart, from the exchange (HashKey Global) or from HSKSwap.
+- **Trade.** A coin's chart, from the exchange (HashKey Global; Gate for HSK) or from HSKSwap.
   - Under the chart, the agents for that coin in four columns: long term, mid term, short term, and a recommended
     mix (the coin's default 60%, a mid-term agent 30%, Moa AI 10%, chosen by a fixed rule, never from results), each
     ending in "see more". A switch shows the same list as DEX strategies (they trade on HSKSwap from the vault) or
@@ -185,8 +186,9 @@ moves to a new one from the app (three steps, two wallet confirmations). [`docs/
   pool and HashKey Global now, and for $10/$50/$100 what is left after a round trip if the gap closes; the "spread
   hunter" agent can be hired from the card and trades from the vault (it buys only when the gap clears costs and the
   pool has been seen closing one; with no buy in its record yet, hiring asks an explicit tick). (2) Both sides at
-  once and (3) funding carry (hold the coin, short the perpetual) show live numbers, the funding from HashKey's last
-  100 settlements, and need the exchange. Below: the gap record (every 5 minutes, 14 days) and the funding history.
+  once and (3) funding carry (hold the coin, short the perpetual) need the exchange. HashKey took its
+  BTC and ETH perpetuals off about 21 Dec 2026, so (3) says there is no funding to collect; were they listed again it
+  would show the last 100 settlements. Below: the gap record (every 5 minutes, 14 days).
 - **Moa AI.** One agent per coin (BTC, ETH, HSK) whose decision is made by an AI model: every 4 hours it reads a
   snapshot of numbers (returns, averages, volatility and, when the server could read them, the HSKSwap pool against the
   exchange and HSK's on-chain flow; since 28 Nov most decisions carry the pool gap, and HSK's carry its flow) and
